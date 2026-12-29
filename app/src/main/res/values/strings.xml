@@ -1,0 +1,4 @@
+<resources>
+    <string name="widget_agenda">I prossimi impegni</string>
+    <string name="widget_month">Il mese con gli eventi</string>
+</resources>

@@ -1,0 +1,67 @@
+import java.util.Properties
+
+plugins {
+    alias(libs.plugins.android)
+    alias(libs.plugins.kotlin.compose)
+}
+
+// Chiave e password stanno fuori dal repo: ~/.android/ortix-calendario-release.properties
+val signing = Properties().apply {
+    val f = file(System.getProperty("user.home") + "/.android/ortix-calendario-release.properties")
+    if (f.exists()) f.inputStream().use(::load)
+}
+
+android {
+    namespace = "it.ortix.calendario"
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
+
+    defaultConfig {
+        applicationId = "it.ortix.calendario"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 6
+        versionName = "0.3.1"
+    }
+    signingConfigs {
+        if (!signing.isEmpty) create("release") {
+            storeFile = file(signing.getProperty("storeFile"))
+            storePassword = signing.getProperty("storePassword")
+            keyAlias = signing.getProperty("keyAlias")
+            keyPassword = signing.getProperty("keyPassword")
+        }
+    }
+    buildTypes {
+        debug { applicationIdSuffix = ".debug" }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    buildFeatures { compose = true; buildConfig = true }
+    // Blocco di metadati cifrato per Google Play: qui non serve.
+    dependenciesInfo { includeInApk = false; includeInBundle = false }
+    packaging { resources.excludes += setOf("META-INF/*.version", "META-INF/LICENSE*", "META-INF/AL2.0", "META-INF/LGPL2.1", "DebugProbesKt.bin") }
+    testOptions { unitTests { isIncludeAndroidResources = true; all { it.maxHeapSize = "1500m"; it.maxParallelForks = 3 } } }
+    lint { disable += setOf("HardcodedText", "SetTextI18n") }
+}
+
+dependencies {
+    implementation(project(":core"))
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.material3)
+    implementation(libs.compose.icons)
+    implementation(libs.activity.compose)
+    implementation(libs.androidx.core)
+    implementation(libs.lifecycle.compose)
+    implementation(libs.lifecycle.viewmodel)
+    implementation(libs.work)
+    implementation(libs.glance)
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.test)
+    debugImplementation(libs.compose.test.manifest)
+}
