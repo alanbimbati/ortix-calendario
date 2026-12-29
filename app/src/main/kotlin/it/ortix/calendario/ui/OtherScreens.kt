@@ -34,6 +34,7 @@ import it.ortix.calendario.data.Snapshot
 import it.ortix.calendario.data.SyncStatus
 import it.ortix.calendario.notify.Notifier
 import it.ortix.calendario.widget.Widgets
+import it.ortix.centro.CentroOrtix
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -92,6 +93,9 @@ fun SyncScreen(m: Model, s: Snapshot, status: SyncStatus) {
     val scope = rememberCoroutineScope()
     var foreign by remember { mutableStateOf<Pair<Uri, String>?>(null) }
     var leave by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val centro = remember { CentroOrtix(context) }
+    val ortix = rememberOrtix(centro)
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) scope.launch { val f = Repo.checkFolder(uri); if (f != null) foreign = uri to f else { Repo.chooseFolder(uri); Repo.checkSyncthing() } }
     }
@@ -114,8 +118,13 @@ fun SyncScreen(m: Model, s: Snapshot, status: SyncStatus) {
                 if (status.error != null) Note("Gli eventi restano sul telefono e le modifiche verranno scritte appena la cartella torna. Se il permesso è stato tolto, scegli di nuovo la stessa cartella.")
             }
             Row(Modifier.padding(16.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button({ runCatching { pick.launch(status.folder) }.onFailure { m.message("Manca il selettore di cartelle di Android") } }) { Text(if (status.folder == null) "Scegli cartella" else "Cambia cartella") }
+                Button({ runCatching { pick.launch(status.folder ?: initialFolder(centro, ortix)) }.onFailure { m.message("Manca il selettore di cartelle di Android") } }) { Text(if (status.folder == null) "Scegli cartella" else "Cambia cartella") }
                 if (status.folder != null) OutlinedButton({ scope.launch { Repo.sync(full = true); Repo.checkSyncthing() } }, enabled = !status.running) { Text("Controlla ora") }
+            }
+            if (status.folder != null) TextButton({ m.open(Screen.Move) }, Modifier.padding(horizontal = 8.dp)) { Text("Sposta in un'altra cartella") }
+            else if (ortix != null) {
+                if (ortix.assegnata) Note("Ortix propone «${ortix.percorso?.removePrefix("/storage/emulated/0/")}»: la scelta parte da lì.")
+                else TextButton({ centro.richiediCartella(context as android.app.Activity) }, Modifier.padding(horizontal = 8.dp)) { Text("Usa la cartella di Ortix") }
             }
             SyncthingSection(m, status)
             if (r != null && r.vanished.isNotEmpty()) Card(Modifier.padding(16.dp).fillMaxWidth()) {
@@ -281,6 +290,7 @@ fun SettingsScreen(m: Model, s: Snapshot) {
     val scope = rememberCoroutineScope()
     var ask by remember { mutableStateOf("") }
     var target by remember { mutableStateOf<String?>(null) }
+    var advanced by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) m.open(Screen.Import(it)) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/calendar")) { uri ->
         if (uri != null) scope.launch { runCatching { Repo.export(uri, target) }.onSuccess { m.message("$it eventi esportati") }.onFailure { m.message("Esportazione non riuscita: ${it.message}") } }
@@ -290,31 +300,36 @@ fun SettingsScreen(m: Model, s: Snapshot) {
     }
     Page("Impostazioni", { m.back() }) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+            row("Sincronizzazione", "Cartella condivisa con Syncthing") { m.open(Screen.Sync) }
             Section("Generali")
             row("Tema", when (p.theme) { "chiaro" -> "Chiaro"; "scuro" -> "Scuro"; else -> "Come il telefono" }) { ask = "tema" }
             row("Inizio della settimana", Text.weekday(p.firstDay, java.time.format.TextStyle.FULL).replaceFirstChar { it.uppercase() }) { ask = "primo" }
-            Row(Modifier.fillMaxWidth().clickable { p.weekNumbers = !p.weekNumbers }.padding(16.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) { Text("Mostra numeri delle settimane", Modifier.weight(1f)); Switch(p.weekNumbers, null) }
             row("Durata dei nuovi eventi", Text.minutes(p.duration)) { ask = "durata" }
-            Section("Calendario alternativo")
-            @Composable fun switch(title: String, value: String, on: Boolean, set: (Boolean) -> Unit) =
-                Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Switch) { set(it); scope.launch { Widgets.update(context) } }.padding(16.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).padding(end = 12.dp)) { Text(title); Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    Switch(on, null)
-                }
-            switch("13 mesi da 28 giorni", "Con il mese Sol fra giugno e luglio. In piccolo resta la data normale", p.thirteen) { p.thirteen = it }
-            switch("Anni di Fomenko", "Contati dal 1152, sua data per la nascita di Cristo: il 2026 è l'874. Gli storici la respingono", p.fomenko) { p.fomenko = it }
-            Text.other(LocalDate.now())?.let { Note("Oggi: $it") }
             Section("Promemoria predefiniti")
             row("Eventi con orario", p.alarms.joinToString(", ") { Text.alarm(Alarm(it), false) }.ifEmpty { "Nessuno" }) { ask = "p" }
             row("Eventi di tutto il giorno", p.alarmsAllDay.joinToString(", ") { Text.alarm(Alarm(it), true) }.ifEmpty { "Nessuno" }) { ask = "pg" }
             row("Notifiche", when { !Notifier.allowed(context) -> "Disattivate: tocca per attivarle"; !Notifier.exact(context) -> "Attive, ma senza sveglie esatte possono arrivare in ritardo"; else -> "Attive" }) {
                 context.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName))
             }
-            Section("Dati")
             row("Importa da Google Calendar", "Dai calendari del telefono o dal file .zip di Google") { m.open(Screen.Google()) }
-            row("Importa un file", "File .ics di un altro calendario, o uno .zip che ne contiene") { open.launch(CALENDAR_FILES) }
-            row("Esporta", "Un file .ics leggibile da altri calendari") { ask = "esporta" }
-            row("Sincronizzazione", "Cartella condivisa con Syncthing") { m.open(Screen.Sync) }
+            Row(Modifier.fillMaxWidth().toggleable(advanced, role = Role.Button) { advanced = it }.padding(16.dp, 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Avanzate", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Icon(if (advanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (advanced) "Chiudi" else "Apri")
+            }
+            if (advanced) {
+                Row(Modifier.fillMaxWidth().clickable { p.weekNumbers = !p.weekNumbers }.padding(16.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) { Text("Mostra numeri delle settimane", Modifier.weight(1f)); Switch(p.weekNumbers, null) }
+                Section("Calendario alternativo")
+                @Composable fun switch(title: String, value: String, on: Boolean, set: (Boolean) -> Unit) =
+                    Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Switch) { set(it); scope.launch { Widgets.update(context) } }.padding(16.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) { Text(title); Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        Switch(on, null)
+                    }
+                switch("13 mesi da 28 giorni", "Con il mese Sol fra giugno e luglio. In piccolo resta la data normale", p.thirteen) { p.thirteen = it }
+                switch("Anni di Fomenko", "Contati dal 1152, sua data per la nascita di Cristo: il 2026 è l'874. Gli storici la respingono", p.fomenko) { p.fomenko = it }
+                Text.other(LocalDate.now())?.let { Note("Oggi: $it") }
+                row("Importa un file", "File .ics di un altro calendario, o uno .zip che ne contiene") { open.launch(CALENDAR_FILES) }
+                row("Esporta", "Un file .ics leggibile da altri calendari") { ask = "esporta" }
+            }
             Section("Informazioni")
             Note("Ortix Calendario ${BuildConfig.VERSION_NAME}. Nessun account. Il permesso di rete serve solo a parlare con Syncthing su questo telefono, quello dei calendari solo a importarli. Usa lib-recur di dmfs (Apache 2.0) e le librerie AndroidX (Apache 2.0).")
         }

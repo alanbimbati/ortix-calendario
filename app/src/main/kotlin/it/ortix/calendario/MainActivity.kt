@@ -137,6 +137,7 @@ private fun Root(m: Model) {
                     is Screen.Done -> DoneScreen(m, screen.report)
                     Screen.Settings -> SettingsScreen(m, s)
                     Screen.Sync -> SyncScreen(m, s, status)
+                    Screen.Move -> MoveScreen(m, status)
                     Screen.Trash -> TrashScreen(m, s)
                     Screen.Conflicts -> ConflictsScreen(m, s)
                     Screen.Calendars -> CalendarsScreen(m, s)

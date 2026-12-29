@@ -207,7 +207,7 @@ class DeviceTest {
         rule.onNodeWithContentDescription("Menu").performClick(); rule.waitForIdle()
         assertTrue("stato nel menu", seen("Non collegata"))
         rule.onNode(hasText("Sincronizzazione") and isSelectable()).performClick()
-        until("guida") { seen("Installa Syncthing-Fork") }; shot("syncthing-guida")
+        until("guida") { seen("Installa l'app Ortix") }; shot("syncthing-guida")
 
         DiskProvider.root.resolve(".stfolder").mkdir()
         DiskProvider.root.resolve(".stfolder/syncthing-folder-abc123.txt").writeText("# Do not delete.\n\nfolderID: calendario\n")

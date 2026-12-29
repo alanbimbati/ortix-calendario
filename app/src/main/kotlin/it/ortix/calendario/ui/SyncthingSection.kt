@@ -44,6 +44,7 @@ fun SyncthingSection(m: Model, status: SyncStatus) {
     val view by Repo.syncthing.collectAsState()
     val signals by Repo.signals.collectAsState()
     var app by remember { mutableStateOf(syncthingApp(context)) }
+    var ortix by remember { mutableStateOf(context.packageManager.getLaunchIntentForPackage("it.ortix.file")) }
     var hasKey by remember { mutableStateOf(Repo.key.saved) }
     var busy by remember { mutableStateOf(false) }
     var enter by remember { mutableStateOf(false) }
@@ -52,6 +53,7 @@ fun SyncthingSection(m: Model, status: SyncStatus) {
     // Al ritorno da Syncthing si riguarda subito; con la chiave, lo stato si segue finché la schermata è aperta.
     LifecycleResumeEffect(status.folder, hasKey) {
         app = syncthingApp(context)
+        ortix = context.packageManager.getLaunchIntentForPackage("it.ortix.file")
         val job = scope.launch { do { Repo.checkSyncthing(); delay(10_000) } while (isActive && hasKey) }
         onPauseOrDispose { job.cancel() }
     }
@@ -90,16 +92,23 @@ fun SyncthingSection(m: Model, status: SyncStatus) {
             "Copie in conflitto: ${signals.conflicts}. L'app le unisce da sola.".takeIf { signals.conflicts > 0 },
         )
         if (extra.isNotEmpty()) Note(extra.joinToString("\n"))
-        when {
-            state == StState.OFF -> Note("Apri Syncthing e controlla che sia in esecuzione: può essersi fermato per le sue condizioni di funzionamento, per esempio la batteria o il Wi-Fi. Il calendario funziona lo stesso.")
-            !v.marker && !v.confirmed && app == null -> Note(
-                "In questa cartella non c'è il segnale di Syncthing, e Syncthing non risulta installato.\n1. Installa Syncthing-Fork, per esempio da F-Droid.\n2. Tocca «Copia percorso».\n3. In Syncthing-Fork aggiungi una cartella con quel percorso e condividila con l'altro dispositivo.\n4. Torna qui e tocca «Ricontrolla».")
-            !v.marker && state == StState.NONE -> Note(
-                "Per collegarla:\n1. Tocca «Copia percorso».\n2. Tocca «Apri Syncthing-Fork» e aggiungi una cartella con quel percorso.\n3. Condividila con l'altro dispositivo.\n4. Torna qui e tocca «Ricontrolla»." +
-                    if (!v.confirmed) "\n\nSe hai condiviso una cartella superiore, Android può non lasciarla vedere: in quel caso serve la chiave." else "")
+        val guide = when {
+            state == StState.OFF -> "Apri Ortix, o il Syncthing che usi, e controlla che la sincronizzazione sia accesa: può essersi fermata per le sue condizioni di funzionamento, per esempio la batteria o il Wi-Fi. Il calendario funziona lo stesso."
+            v.marker || state != StState.NONE -> null
+            // La strada è Ortix, che ha Syncthing dentro; un Syncthing esterno resta l'alternativa.
+            else -> "Syncthing è dentro l'app Ortix, e in questa cartella non c'è ancora il suo segnale.\n" +
+                (if (ortix != null) "1. Apri l'app Ortix.\n" else "1. Installa l'app Ortix e aprila.\n") +
+                "2. In Ortix apri «Sincronizzazione». La prima volta tocca «Avvia Syncthing in Ortix», poi «Aggiungi dispositivo».\n" +
+                "3. Tocca «Cartelle delle app Ortix». Alla voce Ortix Calendario tocca «Cambia cartella» e scegli la cartella del calendario. Se Ortix Calendario è già sotto «Pronte», tocca prima «Togli».\n" +
+                "4. Lascia la spunta solo sulle app che vuoi, scegli il dispositivo e tocca «Prepara».\n" +
+                "5. Accetta la cartella sull'altro dispositivo. Lo stato si vede in Ortix.\n\n" +
+                "In alternativa, con un Syncthing esterno: tocca «Copia percorso» e aggiungi lì una cartella con quel percorso. Non usare due Syncthing sulla stessa cartella." +
+                if (app != null && !v.confirmed) "\n\nSe hai condiviso una cartella superiore, Android può non lasciarla vedere: in quel caso serve la chiave." else ""
         }
+        guide?.let { Note(it) }
     }
     FlowRow(Modifier.padding(16.dp, 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ortix?.let { open -> OutlinedButton({ runCatching { context.startActivity(open) }.onFailure { m.message("Ortix non si apre") } }) { Text("Apri Ortix") } }
         if (app != null) OutlinedButton({ runCatching { context.startActivity(app!!) }.onFailure { m.message("Syncthing non si apre") } }) { Text("Apri Syncthing-Fork") }
         if (status.folder != null) {
             Repo.folderPath?.let { path ->

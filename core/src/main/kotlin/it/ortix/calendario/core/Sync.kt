@@ -71,7 +71,8 @@ class SyncEngine(
             else -> (s[ItemState.CAL].ifEmpty { "personale" }) + "/" + fileName(s.uid)
         }
 
-        private fun relevant(path: String): Boolean {
+        /** I file che il motore legge e unisce. */
+        fun relevant(path: String): Boolean {
             val dir = path.substringBefore('/', "")
             val name = path.substringAfterLast('/')
             return name.endsWith(".ics", true) && !name.startsWith(".") && !name.startsWith("~") &&

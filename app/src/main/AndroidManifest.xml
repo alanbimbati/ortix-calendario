@@ -21,6 +21,7 @@
         <package android:name="com.github.catfriend1.syncthingfork" />
         <package android:name="com.github.catfriend1.syncthingandroid" />
         <package android:name="com.nutomic.syncthingandroid" />
+        <package android:name="it.ortix.file" />
     </queries>
 
     <application

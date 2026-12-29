@@ -11,14 +11,14 @@ e gli anni contati secondo Fomenko; gli eventi restano salvati con le date norma
 
 ## Licenza
 
-La licenza non è ancora stata scelta: il codice è pubblico per trasparenza, tutti i diritti restano riservati. App originale, non un fork.
+[GNU GPL versione 3](LICENSE) (dalla 0.4.0). App originale, non un fork.
 Usa librerie di terze parti con licenza Apache 2.0.
 
 ## English
 
 Ortix Calendario is an Android calendar with no account and no cloud: every event is an `.ics` file in a folder you choose,
 optionally synced with Syncthing. Original app, not a fork, not affiliated with Google. Italian interface, tested on an emulator only.
-No license has been chosen yet: all rights reserved. Third-party libraries are Apache 2.0
+Licensed under the [GNU GPL 3.0](LICENSE) since 0.4.0. Third-party libraries are Apache 2.0
 ([lib-recur](https://github.com/dmfs/lib-recur) by Marten Gajda, AndroidX, Kotlin).
 
 ## Compilare

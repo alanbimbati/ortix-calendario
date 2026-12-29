@@ -59,6 +59,7 @@ sealed interface Screen {
     data object Search : Screen
     data object Settings : Screen
     data object Sync : Screen
+    data object Move : Screen
     data object Trash : Screen
     data object Conflicts : Screen
     data object Calendars : Screen

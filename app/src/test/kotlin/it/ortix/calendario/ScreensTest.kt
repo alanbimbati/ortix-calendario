@@ -133,6 +133,7 @@ class ScreensTest {
         val files = Repo.snapshot.value.events.associate { it.uid to it.state }
         val m = model
         settings()
+        rule.onNodeWithText("Avanzate").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("13 mesi da 28 giorni").performScrollTo().performClick()
         rule.onNodeWithText("Anni di Fomenko").performScrollTo().performClick()
         waitText("(13 mesi, anni di Fomenko)"); shot("tredici-impostazioni"); back()

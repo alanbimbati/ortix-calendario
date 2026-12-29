@@ -177,6 +177,25 @@ object Repo {
     /** Null se va bene, altrimenti un file estraneo trovato nella cartella. */
     suspend fun checkFolder(uri: Uri): String? = withContext(Dispatchers.IO) { runCatching { SafFolder(context, uri).foreignContent() }.getOrNull() }
 
+    /** La cartella di adesso, e quali file diversi può unire il motore anziché copiarli. */
+    class Move(val folder: Uri, val mergeable: (String) -> Boolean)
+
+    /**
+     * Prima di spostare: porta nella cartella e nell'indice tutto ciò che c'è. Se qualcosa resta
+     * in sospeso lo dice, perché la copia sarebbe indietro.
+     */
+    suspend fun prepareMove(): Move {
+        sync(full = true)
+        val s = status.value
+        val folder = s.folder ?: throw java.io.IOException("Nessuna cartella scelta")
+        s.error?.let { throw java.io.IOException(it) }
+        val report = s.report ?: throw java.io.IOException("La cartella non è stata controllata")
+        if (report.vanished.isNotEmpty()) throw java.io.IOException("Ci sono eventi spariti dalla cartella: prima decidi che cosa farne in Sincronizzazione")
+        if (report.again || store.rows().values.any { it.dirty }) throw java.io.IOException("La cartella sta ancora cambiando: riprova tra poco")
+        val skipped = (report.broken + report.multi).toSet()
+        return Move(folder) { it.endsWith(".ics", true) && SyncEngine.relevant(it) && it !in skipped }
+    }
+
     suspend fun chooseFolder(uri: Uri) = withContext(Dispatchers.IO) {
         loaded()
         context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
