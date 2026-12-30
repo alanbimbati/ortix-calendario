@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -95,18 +96,33 @@ fun SyncScreen(m: Model, s: Snapshot, status: SyncStatus) {
     val context = LocalContext.current
     val centro = remember { CentroOrtix(context) }
     val ortix = rememberOrtix(centro)
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) scope.launch { val f = Repo.checkFolder(uri); if (f != null) foreign = uri to f else { Repo.chooseFolder(uri); Repo.checkSyncthing() } }
+    fun choose(uri: Uri) { scope.launch { val f = Repo.checkFolder(uri); if (f != null) foreign = uri to f else { Repo.chooseFolder(uri); Repo.checkSyncthing() } } }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) choose(uri) }
+    fun browse(uri: Uri?) { runCatching { pick.launch(uri) }.onFailure { m.message("Manca il selettore di cartelle di Android") } }
+    // L'accesso dato da Ortix, se c'è; altrimenti il selettore, già sulla cartella giusta.
+    fun use(state: CentroOrtix.Stato) { scope.launch {
+        val uri = withContext(Dispatchers.IO) { centro.accesso(state)?.uri }
+        if (uri != null) choose(uri) else browse(initialFolder(centro, state))
+    } }
+    // Vero da «Usa la cartella di Ortix» fino al ritorno: la conferma lì vale anche qui.
+    var wanted by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(ortix) {
+        val state = ortix?.answer ?: return@LaunchedEffect
+        if (wanted) { wanted = false; if (state.assegnata && status.folder == null) use(state) }
+        // Rinnova l'accesso alla cartella, se è quella di Ortix.
+        else if (status.folder != null && status.folder.toString() == state.uri?.toString()) withContext(Dispatchers.IO) { centro.accesso(state) }
     }
     Page("Sincronizzazione", { m.back() }) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
             val r = status.report
+            val folder = status.folder?.toString()
+            ortix?.let { OrtixBox(m, centro, it, folder, Repo.folderPath, { wanted = true }, ::use) { m.open(Screen.Move) } }
             if (status.folder == null) {
                 Note("Gli eventi sono solo su questo telefono. Per averli anche altrove scegli una cartella e condividila con Syncthing: ogni evento diventa un file .ics.")
                 Note("1. Crea una cartella vuota, per esempio «Calendario».\n2. Sceglila qui.\n3. Aggiungila in Syncthing e condividila con l'altro dispositivo.\n4. Sull'altro dispositivo scegli la stessa cartella in questa app.")
             } else {
                 Line(Icons.Outlined.Folder) {
-                    Column { Text(Uri.decode(status.folder.lastPathSegment ?: "").substringAfter(':').ifEmpty { "Memoria del telefono" }, fontWeight = FontWeight.Medium)
+                    Column { Text(folderName(status.folder, ortix), fontWeight = FontWeight.Medium)
                         Text(when {
                             status.running -> "Controllo in corso…"
                             status.error != null -> status.error
@@ -117,15 +133,12 @@ fun SyncScreen(m: Model, s: Snapshot, status: SyncStatus) {
                 if (status.error != null) Note("Gli eventi restano sul telefono e le modifiche verranno scritte appena la cartella torna. Se il permesso è stato tolto, scegli di nuovo la stessa cartella.")
             }
             Row(Modifier.padding(16.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button({ runCatching { pick.launch(status.folder ?: initialFolder(centro, ortix)) }.onFailure { m.message("Manca il selettore di cartelle di Android") } }) { Text(if (status.folder == null) "Scegli cartella" else "Cambia cartella") }
+                Button({ browse(status.folder ?: initialFolder(centro, ortix?.answer)) }) { Text(if (status.folder == null) "Scegli cartella" else "Cambia cartella") }
                 if (status.folder != null) OutlinedButton({ scope.launch { Repo.sync(full = true); Repo.checkSyncthing() } }, enabled = !status.running) { Text("Controlla ora") }
             }
             if (status.folder != null) TextButton({ m.open(Screen.Move) }, Modifier.padding(horizontal = 8.dp)) { Text("Sposta in un'altra cartella") }
-            else if (ortix != null) {
-                if (ortix.assegnata) Note("Ortix propone «${ortix.percorso?.removePrefix("/storage/emulated/0/")}»: la scelta parte da lì.")
-                else TextButton({ centro.richiediCartella(context as android.app.Activity) }, Modifier.padding(horizontal = 8.dp)) { Text("Usa la cartella di Ortix") }
-            }
-            SyncthingSection(m, status)
+            // Se Ortix segue già questa cartella, il segnale e la chiave servono solo a chi l'aveva inserita.
+            if (ortix?.covers(folder, Repo.folderPath) != true || Repo.key.saved) SyncthingSection(m, status)
             if (r != null && r.vanished.isNotEmpty()) Card(Modifier.padding(16.dp).fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text("${r.vanished.size} eventi non sono più nella cartella", fontWeight = FontWeight.Medium)

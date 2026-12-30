@@ -2,6 +2,7 @@ package it.ortix.calendario.data
 
 import android.content.Context
 import android.net.Uri
+import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import it.ortix.calendario.core.Entry
@@ -49,10 +50,14 @@ class SafFolder(context: Context, private val tree: Uri) : Folder {
         return if (all.isEmpty() || all.any { it.dir && it.name == SyncEngine.CALENDARS }) null else all.first().name
     }
 
+    /** La memoria interna di chi usa l'app: con un secondo utente non è /storage/emulated/0. */
+    @Suppress("DEPRECATION")
+    private val internal get() = Environment.getExternalStorageDirectory().path
+
     /** Il percorso vero, quando la cartella sta nella memoria del telefono o in una scheda SD. */
     val path: String? = if (tree.authority != "com.android.externalstorage.documents") null else {
         val volume = rootId.substringBefore(':')
-        val base = if (volume == "primary") "/storage/emulated/0" else "/storage/$volume"
+        val base = if (volume == "primary") internal else "/storage/$volume"
         "$base/${rootId.substringAfter(':', "")}".trimEnd('/')
     }
 
@@ -64,7 +69,7 @@ class SafFolder(context: Context, private val tree: Uri) : Folder {
         return Signals(
             marker = when {
                 marker != null -> Marker(if (marker.dir) runCatching { folderId(marker.id) }.getOrNull() else null)
-                path != null && Signals.above(File(path), File(if (rootId.startsWith("primary:")) "/storage/emulated/0" else "/storage/${rootId.substringBefore(':')}")) -> Marker(null, above = true)
+                path != null && Signals.above(File(path), File(if (rootId.startsWith("primary:")) internal else "/storage/${rootId.substringBefore(':')}")) -> Marker(null, above = true)
                 else -> null
             },
             versions = root.any { it.name == Signals.VERSIONS },

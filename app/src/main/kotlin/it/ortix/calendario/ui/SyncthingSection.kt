@@ -108,7 +108,6 @@ fun SyncthingSection(m: Model, status: SyncStatus) {
         guide?.let { Note(it) }
     }
     FlowRow(Modifier.padding(16.dp, 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ortix?.let { open -> OutlinedButton({ runCatching { context.startActivity(open) }.onFailure { m.message("Ortix non si apre") } }) { Text("Apri Ortix") } }
         if (app != null) OutlinedButton({ runCatching { context.startActivity(app!!) }.onFailure { m.message("Syncthing non si apre") } }) { Text("Apri Syncthing-Fork") }
         if (status.folder != null) {
             Repo.folderPath?.let { path ->

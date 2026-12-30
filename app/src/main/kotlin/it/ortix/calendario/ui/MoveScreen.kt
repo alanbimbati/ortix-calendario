@@ -1,6 +1,5 @@
 package it.ortix.calendario.ui
 
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -18,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import it.ortix.calendario.data.Repo
 import it.ortix.calendario.data.SyncStatus
 import it.ortix.centro.AlberoDocumenti
@@ -46,22 +44,10 @@ private sealed interface Step {
     class Done(val from: String, val to: String?) : Step
 }
 
-private fun short(path: String?) = path?.removePrefix("/storage/emulated/0/") ?: "?"
-
 /** La scelta di Android parte dalla cartella che Ortix propone, se c'è. */
 fun initialFolder(centro: CentroOrtix, state: CentroOrtix.Stato?): Uri? = state?.takeIf { it.assegnata }?.let { centro.scelta(it) }?.let {
     @Suppress("DEPRECATION")
     it.getParcelableExtra(DocumentsContract.EXTRA_INITIAL_URI)
-}
-
-/** Lo stato del centro, riletto a ogni ritorno (per esempio dalla conferma in Ortix). Null se Ortix non c'è. */
-@Composable
-fun rememberOrtix(centro: CentroOrtix): CentroOrtix.Stato? {
-    var state by remember { mutableStateOf<CentroOrtix.Stato?>(null) }
-    var turn by remember { mutableIntStateOf(0) }
-    LifecycleResumeEffect(Unit) { turn++; onPauseOrDispose {} }
-    LaunchedEffect(turn) { state = withContext(Dispatchers.IO) { centro.stato().takeIf { it.disponibile } } }
-    return state
 }
 
 private suspend fun preview(context: Context, target: Uri): Preview = withContext(Dispatchers.IO) {
@@ -85,7 +71,9 @@ fun MoveScreen(m: Model, status: SyncStatus) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val centro = remember { CentroOrtix(context) }
-    val ortix = rememberOrtix(centro)
+    val ortix = rememberOrtix(centro)?.answer
+    var failed by remember { mutableStateOf(false) }
+    val ask = rememberAsk { failed = it }
     val prefs = remember { context.getSharedPreferences("trasloco", Context.MODE_PRIVATE) }
     var step by remember { mutableStateOf<Step>(Step.Start) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -132,7 +120,7 @@ fun MoveScreen(m: Model, status: SyncStatus) {
         Repo.status.value.error?.let { return@work back("La nuova cartella è scelta ma non risponde: $it") }
         Repo.checkSyncthing()
         forget()
-        step = Step.Done(short(p.from.percorso), p.to.percorso)
+        step = Step.Done(shortPath(p.from.percorso), p.to.percorso)
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) look(uri) }
@@ -140,14 +128,15 @@ fun MoveScreen(m: Model, status: SyncStatus) {
     Page("Sposta la cartella", { job?.cancel(); m.back() }) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
             message?.let { Note(it) }
+            if (failed) { Note(NOT_OPENED); Box(Modifier.padding(16.dp, 4.dp)) { OpenOrtix(m) } }
             when (val s = step) {
                 Step.Start -> {
                     Note("Gli eventi si copiano, si controllano e solo dopo l'app cambia cartella. Non si cancella niente.")
                     if (ortix != null) {
                         // Se Ortix indica la cartella già in uso non c'è niente da proporre.
                         val here = Repo.status.value.folder?.let { AlberoDocumenti(context, it).percorso }
-                        if (ortix.assegnata) { if (!ortix.percorso.equals(here, true)) Note("Ortix propone «${short(ortix.percorso)}». Puoi sceglierne un'altra.") }
-                        else TextButton({ centro.richiediCartella(context as Activity) }, Modifier.padding(horizontal = 8.dp)) { Text("Usa la cartella di Ortix") }
+                        if (ortix.assegnata) { if (!ortix.percorso.equals(here, true)) Note("Ortix propone «${shortPath(ortix.percorso)}». Puoi sceglierne un'altra.") }
+                        else TextButton({ ask { centro.richiediCartella(it) } }, Modifier.padding(horizontal = 8.dp)) { Text("Usa la cartella di Ortix") }
                     }
                     pending?.let { uri ->
                         Note("Uno spostamento in «${Uri.decode(uri).substringAfterLast(':')}» non è finito.")
@@ -161,7 +150,7 @@ fun MoveScreen(m: Model, status: SyncStatus) {
                 }
                 is Step.Show -> {
                     val plan = s.p.plan
-                    Note("Da: ${short(s.p.from.percorso)}\nA: ${short(s.p.to.percorso)}")
+                    Note("Da: ${shortPath(s.p.from.percorso)}\nA: ${shortPath(s.p.to.percorso)}")
                     Note("Da copiare: ${plan.nuovi.size} file\nGià uguali lì: ${plan.uguali.size}\nStesso nome, contenuto diverso: ${plan.diversi.size}\nSpazio che serve: ${Formatter.formatFileSize(context, plan.byte)}\nLibero: ${s.p.free?.let { Formatter.formatFileSize(context, it) } ?: "non noto"}")
                     if (plan.soloLa > 0) Note("La destinazione è già in uso: altri file presenti: ${plan.soloLa}. Restano, e gli eventi che contiene compariranno nell'app.")
                     if (s.p.merged.isNotEmpty()) Note("${s.p.merged.size} voci ci sono in tutte e due in versioni diverse: saranno unite. Dove lo stesso dato differisce, sceglierai in «Versioni da scegliere».\n" + s.p.merged.joinToString("\n") { "• $it" })
@@ -185,17 +174,17 @@ fun MoveScreen(m: Model, status: SyncStatus) {
                 }
                 is Step.Verified -> {
                     Note("${s.p.plan.totale} file controllati.")
-                    Note("Usare «${short(s.p.to.percorso)}» da adesso? «${short(s.p.from.percorso)}» resta com'è. Se è condivisa, ciò che gli altri dispositivi scrivono lì non arriverà più in quest'app.")
+                    Note("Usare «${shortPath(s.p.to.percorso)}» da adesso? «${shortPath(s.p.from.percorso)}» resta com'è. Se è condivisa, ciò che gli altri dispositivi scrivono lì non arriverà più in quest'app.")
                     Button({ switch(s.p, s.choices) }, Modifier.padding(16.dp, 4.dp)) { Text("Usa la nuova cartella") }
                     TextButton({ forget(); back("La cartella non è cambiata. Le copie sono nella destinazione.") }, Modifier.padding(horizontal = 8.dp)) { Text("Annulla") }
                 }
                 is Step.Done -> {
-                    Note("Ora uso «${short(s.to)}». Gli originali sono ancora in «${s.from}».")
+                    Note("Ora uso «${shortPath(s.to)}». Gli originali sono ancora in «${s.from}».")
                     if (ortix != null) {
                         if (s.to != null && !s.to.equals(ortix.percorso, true)) {
                             Note("Ortix ha ancora la cartella di prima per quest'app. Conferma lì quella nuova, poi condividila.")
-                            Button({ centro.richiediCartella(context as Activity, s.to) }, Modifier.padding(16.dp, 4.dp)) { Text("Conferma la cartella in Ortix") }
-                        } else Button({ centro.richiediCondivisione(context as Activity) }, Modifier.padding(16.dp, 4.dp)) { Text("Condividi da Ortix") }
+                            Button({ ask { centro.richiediCartella(it, s.to) } }, Modifier.padding(16.dp, 4.dp)) { Text("Conferma la cartella in Ortix") }
+                        } else Button({ ask { centro.richiediCondivisione(it) } }, Modifier.padding(16.dp, 4.dp)) { Text("Condividi da Ortix") }
                     }
                     Button({ m.back() }, Modifier.padding(16.dp, 4.dp)) { Text("Chiudi") }
                 }

@@ -195,7 +195,8 @@ object Syncthing {
         var p = path.trimEnd('/')
         for (alias in listOf("/sdcard", "/mnt/sdcard", "/storage/self/primary", "/storage/emulated/legacy"))
             if (p == alias || p.startsWith("$alias/")) p = "/storage/emulated/0" + p.removePrefix(alias)
-        return p
+        // Il numero dell'utente di Android non distingue due posti diversi per la stessa app.
+        return p.replace(Regex("^/storage/emulated/\\d+(?=/|$)"), "/storage/emulated/0")
     }
 
     /** La cartella di Syncthing che contiene [path], e il percorso di [path] al suo interno. */
