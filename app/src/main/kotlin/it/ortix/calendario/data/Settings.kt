@@ -28,14 +28,26 @@ class Settings(context: Context) {
     var weekNumbers: Boolean
         get() = read { getBoolean("settimane", false) }
         set(v) = write { putBoolean("settimane", v) }
+    /** La sezione Cronologia, spenta in partenza. Le scelte che stanno al suo interno valgono solo se è accesa. */
+    var cronologia: Boolean
+        get() = read { getBoolean("cronologia", false) }
+        set(v) = write { putBoolean("cronologia", v) }
     /** Mostra 13 mesi da 28 giorni. */
     var thirteen: Boolean
-        get() = read { getBoolean("tredici", false) }
-        set(v) = write { putBoolean("tredici", v) }
+        get() = read { getBoolean("cronologia", false) && getBoolean("tredici", false) }
+        set(v) = write { putBoolean("tredici", v); if (v) putBoolean("cronologia", true) }
     /** Mostra gli anni contati dal 1152. */
     var fomenko: Boolean
-        get() = read { getBoolean("fomenko", false) }
-        set(v) = write { putBoolean("fomenko", v) }
+        get() = read { getBoolean("cronologia", false) && getBoolean("fomenko", false) }
+        set(v) = write { putBoolean("fomenko", v); if (v) putBoolean("cronologia", true) }
+    /** Le feste pagane nella sezione Cronologia. */
+    var paganFeasts: Boolean
+        get() = read { getBoolean("feste_pagane", true) }
+        set(v) = write { putBoolean("feste_pagane", v) }
+    /** Le ricorrenze della Nuova Cronologia nel widget «Calendario di Fomenko». */
+    var anniversaries: Boolean
+        get() = read { getBoolean("ricorrenze", true) }
+        set(v) = write { putBoolean("ricorrenze", v) }
     var duration: Int
         get() = read { getInt("durata", 60) }
         set(v) = write { putInt("durata", v) }
@@ -62,6 +74,11 @@ class Settings(context: Context) {
     var lastCalendar: String
         get() = read { getString("ultimo", "personale")!! }
         set(v) = write { putString("ultimo", v) }
+
+    init {
+        // Chi aveva già i 13 mesi o gli anni di Fomenko li ritrova, dentro la sezione accesa.
+        if (!prefs.contains("cronologia") && (prefs.getBoolean("tredici", false) || prefs.getBoolean("fomenko", false))) prefs.edit { putBoolean("cronologia", true) }
+    }
 
     private fun ints(k: String, d: String) = read { getString(k, d)!! }.split(',').mapNotNull { it.toIntOrNull() }
 }

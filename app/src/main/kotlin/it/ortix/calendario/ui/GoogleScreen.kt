@@ -34,6 +34,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 val CALENDAR_FILES = arrayOf("application/zip", "application/x-zip-compressed", "text/calendar", "application/octet-stream", "*/*")
+private const val COPY_PHONE = "È una copia fatta una volta: i calendari del telefono restano come sono, e le modifiche fatte lì dopo non arrivano qui."
 private const val COPY = "È una copia fatta una volta: su Google non cambia niente, e le modifiche fatte lì dopo non arrivano qui."
 
 /** Il riepilogo finale. [id]: per annullare; null se non è cambiato niente. */
@@ -145,7 +146,7 @@ private fun ColumnScope.Pick(m: Model, list: List<Incoming>, older: String?, pho
     val plan by produceState<Plan?>(null, chosen, last) { value = null; value = Repo.plan(picked.map { it.source }) }
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
         top()
-        Note(COPY)
+        Note(if (phone && list.none { it.google }) COPY_PHONE else COPY)
         list.groupBy { it.account }.forEach { (account, calendars) ->
             if (account.isNotEmpty()) Text(account, Modifier.padding(16.dp, 8.dp, 16.dp, 0.dp), style = MaterialTheme.typography.labelLarge)
             calendars.forEach { c ->

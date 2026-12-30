@@ -34,6 +34,7 @@ import it.ortix.calendario.core.Occurrence
 import it.ortix.calendario.core.Rule
 import it.ortix.calendario.core.Scope
 import it.ortix.calendario.core.When
+import it.ortix.calendario.cronologia.CronologiaSettings
 import it.ortix.calendario.data.Repo
 import it.ortix.calendario.ui.*
 import kotlinx.coroutines.delay
@@ -71,8 +72,9 @@ class MainActivity : ComponentActivity() {
                 val day = LocalDate.ofEpochDay(i.getLongExtra("day", LocalDate.now().toEpochDay()))
                 model.stack.clear()
                 val uid = i.getStringExtra("uid")
-                if (uid != null) { model.go(day); model.open(Screen.Detail(uid, i.getStringExtra("key"))) } else model.show(ViewMode.DAY, day)
+                if (uid != null) { model.section = false; model.go(day); model.open(Screen.Detail(uid, i.getStringExtra("key"))) } else model.show(ViewMode.DAY, day)
             }
+            SECTION -> if (Repo.settings.cronologia) { model.stack.clear(); model.section = true; model.sectionTab = i.getIntExtra("tab", 0) }
             Intent.ACTION_VIEW -> i.data?.let { model.open(Screen.Import(it)) }
             Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)?.let { model.open(Screen.Import(it)) }
             Intent.ACTION_INSERT -> {
@@ -91,6 +93,11 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val SHOW = "it.ortix.calendario.MOSTRA"
+        const val SECTION = "it.ortix.calendario.CRONOLOGIA"
+
+        /** Apre la sezione Cronologia su una delle sue pagine; se la sezione è spenta apre il calendario. */
+        fun section(c: Context, tab: Int): Intent = Intent(c, MainActivity::class.java).setAction(SECTION).setData("ortix:cronologia/$tab".toUri())
+            .putExtra("tab", tab).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         fun show(c: Context, o: Occurrence): Intent = show(c, o.firstDay).setData("ortix:${o.event.uid}/${o.key}".toUri()).putExtra("uid", o.event.uid).putExtra("key", o.key)
 
@@ -141,6 +148,8 @@ private fun Root(m: Model) {
                     Screen.Trash -> TrashScreen(m, s)
                     Screen.Conflicts -> ConflictsScreen(m, s)
                     Screen.Calendars -> CalendarsScreen(m, s)
+                    Screen.Cronologia -> CronologiaSettings(m)
+                    is Screen.Pagine -> it.ortix.calendario.cronologia.PagineScreen(m, screen.page, screen.title)
                     is Screen.Import -> {}
                 }
             }

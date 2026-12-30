@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="mobile.css"><link data-app><title>Orologio, astrolabio e mappa di Gleason – un'unica vista</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#e9e4da;color:#2a2418;font:14px/1.45 system-ui,sans-serif}
+header{position:sticky;top:0;z-index:5;background:#f7f3ea;border-bottom:1px solid #d6ccb6;padding:8px 14px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+header h1{font:600 17px Georgia,serif;margin:0 10px 0 0}
+header .g{display:flex;gap:4px;align-items:center}
+button{font:13px system-ui;border:1px solid #c9bc9c;background:#fff;border-radius:5px;padding:3px 8px;cursor:pointer}
+button.on{background:#d4af37;border-color:#b8962a}
+select,input[type=datetime-local]{font:13px system-ui;padding:2px 4px}
+main{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:10px}
+.p{background:#fbf8f1;border-radius:8px;box-shadow:0 1px 3px #0002;padding:8px;display:flex;flex-direction:column;min-width:0}
+.p h2{font:600 15px Georgia,serif;margin:0 0 4px;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.p h2 small{font:12px system-ui;color:#7a6a45}
+.big{grid-column:1/3;grid-row:1/3}
+canvas{width:100%;display:block;border-radius:6px}
+.opts{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12.5px;margin:4px 0}
+.opts label{white-space:nowrap}
+.txt{font-size:13.5px}
+.txt h3{font:600 14px Georgia,serif;margin:10px 0 2px}
+.txt p{margin:4px 0}
+.num{font:12.5px ui-monospace,monospace;background:#f1ead8;border-radius:5px;padding:6px 8px;white-space:pre-wrap;margin:6px 0}
+.claim{background:#f3eefc;border-left:3px solid #7c5cc4;padding:5px 8px;margin:6px 0;font-size:13px}
+.test{background:#eaf5e6;border-left:3px solid #4a9a3a;padding:5px 8px;margin:6px 0;font-size:13px}
+#tip{position:fixed;pointer-events:none;background:#000c;color:#fff;font:12px ui-monospace,monospace;padding:4px 6px;border-radius:4px;display:none;z-index:9;white-space:pre}
+#three{width:100%;aspect-ratio:1;border-radius:6px;overflow:hidden;background:#0b0e1a}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 3px 0 8px;vertical-align:-1px}
+a{color:#6b5414}
+@media (max-width:760px){main{padding:6px;gap:8px}.p{padding:6px}.opts{font-size:13px}}
+@media (max-width:1100px){main{grid-template-columns:1fr}.big{grid-column:auto;grid-row:auto}}
+</style></head><body>
+<header>
+<h1>Un cielo, tre mappe</h1>
+<div class="g">Osservatore <select id="oss"><option value="praga">Praga</option><option value="milano">Milano</option><option value="roma">Roma</option></select></div>
+<div class="g"><button id="adesso">Adesso</button><span id="vel"><button data-v="0">ferma</button><button data-v="1">reale</button><button data-v="600">10 min/s</button><button data-v="3600">1 h/s</button><button data-v="86400">1 giorno/s</button><button data-v="2592000">1 mese/s</button></span></div>
+<div class="g"><input type="datetime-local" id="quando"><button id="imposta">Imposta</button></div>
+<div class="g"><a href="guida.html">guida</a>&nbsp;·&nbsp;<a href="viewer.html">orologio 3D</a>&nbsp;·&nbsp;<a href="astrolabio.html">astrolabio 3D</a></div>
+</header>
+<main>
+<section id="s-ov" class="p big">
+<h2>Sovrapposizione: le tre mappe una sopra l'altra <small id="clock"></small></h2>
+<div class="opts">
+<label>Proiezione: <b>Gleason</b> <input type="range" id="morph" min="0" max="1" step="0.01" value="0" style="width:min(160px,30vw);vertical-align:middle"> <b>Astrolabio / Orologio</b></label>
+<label>Centro <select id="centro"><option value="geo">Nord geografico (Praga in alto)</option><option value="mag">Nord magnetico 2025</option><option value="geom">Polo geomagnetico</option></select></label>
+</div>
+<div class="opts" id="layers"></div>
+<canvas id="cv0"></canvas>
+<div class="leg" style="font-size:12px;margin-top:4px"><i style="background:#e8b923"></i>Sole <i style="background:#c9ccd6"></i>Luna <i style="background:#fff;border:1px solid #888"></i>stelle (punto a terra) <i style="background:#c0392b"></i>osservatore <i style="background:#b03ab0"></i>nord magnetico <i style="background:#2f6fd0"></i>orizzonte dell'osservatore</div>
+</section>
+<section id="s-or" class="p"><h2>Orologio di Praga <small>quadrante superiore, sempre per Praga</small></h2><canvas id="cv1"></canvas></section>
+<section id="s-as" class="p"><h2>Astrolabio <small id="astrotit"></small></h2><canvas id="cv2"></canvas></section>
+<section id="s-gl" class="p"><h2>Mappa di Gleason <small>proiezione azimutale equidistante</small></h2><canvas id="cv3"></canvas></section>
+<section id="s-3d" class="p"><h2>Terra, Luna e stelle <small>trascina per ruotare</small></h2>
+<div class="opts"><label><input type="checkbox" id="binari" checked> binari del Sole</label></div>
+<div id="three"></div><div class="num" id="num3"></div></section>
+<section class="p txt" style="grid-column:1/-1">
+<h2>I numeri del cielo</h2>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:4px 22px">
+<div class="num" id="numCorr"></div>
+<div class="num" id="numMag"></div>
+</div>
+</section>
+</main>
+<div id="tip"></div>
+
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const A = await (await fetch('astrolabio.json')).json();
+const LAND = (await (await fetch('mappe_terre.json')).json()).land;
+const R = Math.PI / 180, mod = (a, b) => ((a % b) + b) % b, s180 = a => mod(a + 180, 360) - 180;
+const $ = id => document.getElementById(id);
+const EPS = 23.44, C_CAP = 90 + EPS, TAU = 2 * Math.PI;
+
+// ---------- astronomy ----------
+const days = d => (d - Date.UTC(2000, 0, 1, 12)) / 864e5;
+function sunLon(d) {
+  const n = days(d), L = 280.460 + 0.9856474 * n, g = (357.528 + 0.9856003 * n) * R;
+  return mod(L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g), 360);
+}
+function moonEcl(d) {   // low precision, about 0.3°
+  const n = days(d), L = 218.316 + 13.176396 * n, M = (134.963 + 13.064993 * n) * R, F = (93.272 + 13.229350 * n) * R;
+  const D = (297.850 + 12.190749 * n) * R, Ms = (357.529 + 0.98560028 * n) * R;
+  const lam = L + 6.289 * Math.sin(M) + 1.274 * Math.sin(2 * D - M) + 0.658 * Math.sin(2 * D) + 0.214 * Math.sin(2 * M) - 0.186 * Math.sin(Ms) - 0.114 * Math.sin(2 * F);
+  return [mod(lam, 360), 5.128 * Math.sin(F)];
+}
+function eclToEq(lam, bet) {
+  const l = lam * R, b = bet * R, e = EPS * R;
+  const ra = Math.atan2(Math.sin(l) * Math.cos(e) - Math.tan(b) * Math.sin(e), Math.cos(l));
+  const dec = Math.asin(Math.sin(b) * Math.cos(e) + Math.cos(b) * Math.sin(e) * Math.sin(l));
+  return [mod(ra / R, 360), dec / R];
+}
+const gmst = d => mod(280.46061837 + 360.98564736629 * days(d), 360);
+const altOf = (lat1, lon1, lat2, lon2) => Math.asin(Math.sin(lat1 * R) * Math.sin(lat2 * R) + Math.cos(lat1 * R) * Math.cos(lat2 * R) * Math.cos((lon1 - lon2) * R)) / R;
+function eot(d) {
+  const y0 = Date.UTC(new Date(d).getUTCFullYear(), 0, 0), N = (d - y0) / 864e5, B = 2 * Math.PI * (N - 81) / 364;
+  return 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
+}
+const hm = h => { const m = Math.round(mod(h, 24) * 60) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+
+// ---------- sphere helpers (everything is drawn in Earth-fixed ground coordinates) ----------
+const vec = (lat, lon) => [Math.cos(lat * R) * Math.cos(lon * R), Math.cos(lat * R) * Math.sin(lon * R), Math.sin(lat * R)];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = a => { const l = Math.hypot(...a); return a.map(x => x / l); };
+const toLL = P => [Math.asin(Math.max(-1, Math.min(1, P[2]))) / R, Math.atan2(P[1], P[0]) / R];
+const angDist = (a, b) => Math.acos(Math.max(-1, Math.min(1, dot(vec(...a), vec(...b))))) / R;
+function dest(lat, lon, brg, d) {
+  const f = lat * R, b = brg * R, c = d * R;
+  const f2 = Math.asin(Math.sin(f) * Math.cos(c) + Math.cos(f) * Math.sin(c) * Math.cos(b));
+  const l2 = lon * R + Math.atan2(Math.sin(b) * Math.sin(c) * Math.cos(f), Math.cos(c) - Math.sin(f) * Math.sin(f2));
+  return [f2 / R, s180(l2 / R)];
+}
+// alt/az seen from (phi, lon) -> ground point of that sky direction
+function azAltToGround(Az, h, phi, lon) {
+  const a = Az * R, hh = h * R, f = phi * R;
+  const sd = Math.sin(f) * Math.sin(hh) + Math.cos(f) * Math.cos(hh) * Math.cos(a);
+  const H = Math.atan2(-Math.sin(a) * Math.cos(hh) * Math.cos(f), Math.sin(hh) - Math.sin(f) * sd) / R;
+  return [Math.asin(sd) / R, s180(lon - H)];
+}
+
+// Azimuthal projection centred on `center`, `up` towards the top, radius blended between
+// equidistant (m=0, Gleason) and stereographic from the antipode (m=1, astrolabe).
+function makeProj(o) {
+  const C = vec(...o.center), U0 = vec(...o.up), k = dot(U0, C);
+  const U = unit(U0.map((x, i) => x - k * C[i])), V = cross(U, C);
+  const rad = c => (1 - o.m) * c / 90 + o.m * Math.tan(c * R / 2);
+  const P = { ...o, C, U, V, rad, rmax: rad(o.maxC) * o.req };
+  P.fwd = (lat, lon, clamp) => {
+    const X = vec(lat, lon), d = dot(X, C);
+    let c = Math.acos(Math.max(-1, Math.min(1, d))) / R;
+    if (c > o.maxC) { if (!clamp) return null; c = o.maxC; }
+    const t = X.map((x, i) => x - d * C[i]), th = Math.atan2(dot(t, V), dot(t, U)), r = rad(c) * o.req;
+    return [o.cx + r * Math.sin(th), o.cy - r * Math.cos(th)];
+  };
+  P.inv = (x, y) => {
+    const dx = x - o.cx, dy = o.cy - y, r = Math.hypot(dx, dy) / o.req;
+    if (r * o.req > P.rmax) return null;
+    let lo = 0, hi = o.maxC;
+    for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (rad(mid) < r) lo = mid; else hi = mid; }
+    const th = Math.atan2(dx, dy), c = lo * R, dir = U.map((u, i) => Math.cos(th) * u + Math.sin(th) * V[i]);
+    return toLL(C.map((x, i) => Math.cos(c) * x + Math.sin(c) * dir[i]));
+  };
+  P.at = (r, th) => [o.cx + r * Math.sin(th * R), o.cy - r * Math.cos(th * R)];   // panel polar, clockwise from top
+  return P;
+}
+
+// densify long segments so they bend correctly once projected
+const LANDS = LAND.map(ring => {
+  const out = [];
+  for (let i = 0; i < ring.length; i++) {
+    const [x1, y1] = ring[i], [x2, y2] = ring[(i + 1) % ring.length];
+    out.push([y1, x1]);
+    const dl = x2 - x1, n = Math.floor(Math.max(Math.abs(dl), Math.abs(y2 - y1)) / 3);
+    if (n > 1 && (Math.abs(dl) < 180 || (y1 < -89 && y2 < -89))) for (let k = 1; k < n; k++) out.push([y1 + (y2 - y1) * k / n, x1 + dl * k / n]);
+  }
+  return out;
+});
+
+const OSS = A.PLATES;
+const DECL = { praga: 5.2, milano: 3.6, roma: 4.1 };            // compass declination, °E, about 2026
+const MAG = { dip: [85.762, 139.298], geom: [80.85, -72.76] };
+const MAG_TRACK = [[1831, 70.1, -96.9], [1904, 70.5, -96.2], [1948, 73.0, -100.0], [1962, 75.1, -100.9], [1973, 76.0, -100.6], [1984, 77.4, -102.2],
+  [1994, 78.3, -104.0], [2001, 81.3, -110.8], [2005, 82.7, -114.4], [2010, 85.0, -132.6], [2015, 86.3, -160.0], [2020, 86.5, 162.9], [2025, 85.76, 139.3]];
+const STARS = [...A.STARS, { nome: 'Polare', ra: 37.95, dec: 89.264 }];
+const SIGNS = ['♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓'];
+const SIGN_IT = ['Ariete', 'Toro', 'Gemelli', 'Cancro', 'Leone', 'Vergine', 'Bilancia', 'Scorpione', 'Sagittario', 'Capricorno', 'Acquario', 'Pesci'];
+const ROMAN = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+
+// ---------- state ----------
+const S = { date: Date.now(), speed: 1, oss: 'praga', morph: 0, centro: 'geo', hover: null };
+const LAYERS = { terre: 'terre (Gleason)', griglia: 'paralleli e tropici', zone: 'giorno/notte', orizz: "orizzonte dell'osservatore", piatto: 'timpano (almucantarat)',
+  rete: 'zodiaco (rete)', stelle: 'stelle', sole: 'Sole e traccia di oggi', luna: 'Luna', mag: 'nord magnetico', ore: 'anello delle ore' };
+const L = Object.fromEntries(Object.keys(LAYERS).map(k => [k, k !== 'piatto']));
+$('layers').innerHTML = Object.entries(LAYERS).map(([k, v]) => `<label><input type="checkbox" data-k="${k}" ${L[k] ? 'checked' : ''}> ${v}</label>`).join('');
+$('layers').onchange = e => { L[e.target.dataset.k] = e.target.checked; dirty(); };
+
+function sky(d) {
+  const g = gmst(d), lam = sunLon(d), [sra, sdec] = eclToEq(lam, 0);
+  const [ml, mb] = moonEcl(d), [mra, mdec] = eclToEq(ml, mb);
+  return {
+    g, lam, mlam: ml, sun: [sdec, s180(sra - g)], moon: [mdec, s180(mra - g)], sra, sdec, mra, mdec,
+    gp: (ra, dec) => [dec, s180(ra - g)],
+    elong: mod(ml - lam, 360),
+  };
+}
+
+// ---------- canvas plumbing ----------
+const CV = [0, 1, 2, 3].map(i => $('cv' + i));
+const ctxs = CV.map(c => c.getContext('2d'));
+function fit() {
+  CV.forEach(c => { const w = c.clientWidth, dpr = devicePixelRatio; c.width = w * dpr; c.height = w * dpr; c.style.height = w + 'px'; });
+  dirty();
+}
+const dirty = () => {};
+
+function polyline(ctx, P, pts, clamp = false) {
+  let pen = false, last = null;
+  for (const [la, lo] of pts) {
+    const q = P.fwd(la, lo, clamp);
+    if (!q || (last && Math.hypot(q[0] - last[0], q[1] - last[1]) > P.req * 1.2)) { pen = false; last = q; if (!q) continue; }
+    if (!pen) { ctx.moveTo(q[0], q[1]); pen = true; } else ctx.lineTo(q[0], q[1]);
+    last = q;
+  }
+}
+function circleLL(lat) { const a = []; for (let lo = -180; lo <= 180; lo += 2) a.push([lat, lo]); return a; }
+function smallCircle(c, rad) { const a = []; for (let b = 0; b <= 360; b += 2) a.push(dest(c[0], c[1], b, rad)); return a; }
+function text(ctx, s, x, y, font, col, align = 'center') { ctx.font = font; ctx.fillStyle = col; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y); }
+
+// twilight and night are caps around the antisolar point (90° and 72°); when a cap holds the
+// map's far point (its rim) the region lies outside the drawn curve, hence the evenodd ring
+function capPath(ctx, P, c, rad) {
+  const far = toLL(P.C.map(x => -x)), pts = smallCircle(c, rad);
+  ctx.beginPath();
+  pts.forEach(([la, lo], i) => { const q = P.fwd(la, lo, true); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); });
+  ctx.closePath();
+  if (angDist(c, far) < rad) ctx.arc(P.cx, P.cy, P.rmax + 2, 0, TAU);
+}
+function shade(ctx, P, sun) {
+  const anti = [-sun[0], s180(sun[1] + 180)];
+  for (const [rad, col] of [[90, 'rgba(40,40,90,0.28)'], [72, 'rgba(10,10,40,0.30)']]) { ctx.fillStyle = col; capPath(ctx, P, anti, rad); ctx.fill('evenodd'); }
+}
+// day / twilight / night of one observer: exact caps, they are circles on the dials
+function capZones(ctx, P, obs, cols) {
+  const Q = makeProj({ center: [90, 0], up: [obs[0], obs[1]], m: P.m, req: P.req, cx: P.cx, cy: P.cy, maxC: 179 });
+  ctx.fillStyle = cols[2]; ctx.beginPath(); ctx.arc(P.cx, P.cy, P.rmax + 2, 0, TAU); ctx.fill();
+  for (const [r, c] of [[108, cols[1]], [90, cols[0]]]) { ctx.fillStyle = c; ctx.beginPath(); polyline(ctx, Q, smallCircle(obs, r)); ctx.closePath(); ctx.fill(); }
+}
+
+function moonDisc(ctx, x, y, r, elong, brightAng) {
+  // brightAng: screen direction (rad, clockwise from top) of the lit limb
+  const i = Math.PI - elong * R;   // phase angle
+  ctx.save(); ctx.translate(x, y); ctx.rotate(brightAng - Math.PI / 2);
+  ctx.fillStyle = '#e6e8ee'; ctx.beginPath(); ctx.arc(0, 0, r, 0, 2 * Math.PI); ctx.fill();
+  ctx.fillStyle = '#1b1d24'; ctx.beginPath();
+  for (let t = -90; t <= 90; t += 6) { const yy = r * Math.sin(t * R); ctx.lineTo(-Math.sqrt(r * r - yy * yy), yy); }
+  for (let t = 90; t >= -90; t -= 6) { const yy = r * Math.sin(t * R); ctx.lineTo(-Math.cos(i) * Math.sqrt(r * r - yy * yy), yy); }
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#555'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(0, 0, r, 0, 2 * Math.PI); ctx.stroke();
+  ctx.restore();
+}
+const screenAng = (a, b) => Math.atan2(b[0] - a[0], -(b[1] - a[1]));
+
+// ---------- the drawing, shared by every 2D panel ----------
+function drawSky(ctx, P, sk, opt) {
+  const o = OSS[opt.oss], obs = [o.lat, o.lon], u = ctx.canvas.width / 600;
+  const lw = w => (ctx.lineWidth = w * u);
+  if (opt.zone) capZones(ctx, P, opt.zoneObs, opt.zoneCols);
+  if (opt.terre) {
+    ctx.fillStyle = opt.landCol; ctx.strokeStyle = '#6b5a35'; lw(0.6);
+    for (const ring of LANDS) { ctx.beginPath(); polyline(ctx, P, ring, true); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  }
+  if (opt.zoneOver) shade(ctx, P, sk.sun);
+  if (opt.griglia) {
+    ctx.strokeStyle = opt.gridCol; lw(0.5); ctx.setLineDash([]);
+    for (let la = -80; la <= 80; la += 10) { ctx.beginPath(); polyline(ctx, P, circleLL(la)); ctx.stroke(); }
+    for (let lo = -180; lo < 180; lo += 15) { const a = []; for (let la = -90; la <= 90; la += 2) a.push([la, lo]); ctx.beginPath(); polyline(ctx, P, a); ctx.stroke(); }
+    ctx.strokeStyle = opt.tropCol; lw(1.6);
+    for (const la of [EPS, 0, -EPS]) { ctx.beginPath(); polyline(ctx, P, circleLL(la)); ctx.stroke(); }
+    lw(0.9); ctx.setLineDash([5 * u, 4 * u]);
+    for (const la of [90 - EPS, -(90 - EPS)]) { ctx.beginPath(); polyline(ctx, P, circleLL(la)); ctx.stroke(); }
+    ctx.setLineDash([]);
+  }
+  if (opt.piatto) {
+    ctx.strokeStyle = opt.plateCol; lw(0.6);
+    for (let h = 10; h < 90; h += 10) { const a = []; for (let z = 0; z <= 360; z += 3) a.push(azAltToGround(z, h, o.lat, o.lon)); ctx.beginPath(); polyline(ctx, P, a); ctx.stroke(); }
+    for (let z = 0; z < 360; z += 15) { const a = []; for (let h = 0; h <= 90; h += 2) a.push(azAltToGround(z, h, o.lat, o.lon)); ctx.beginPath(); polyline(ctx, P, a); ctx.stroke(); }
+    ctx.setLineDash([4 * u, 4 * u]); const t = []; for (let z = 0; z <= 360; z += 3) t.push(azAltToGround(z, -18, o.lat, o.lon)); ctx.beginPath(); polyline(ctx, P, t); ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (opt.orizz) {
+    ctx.strokeStyle = '#2f6fd0'; lw(2.2); ctx.beginPath(); polyline(ctx, P, smallCircle(obs, 90)); ctx.stroke();
+  }
+  if (opt.ineguali) {   // unequal hours, daytime only
+    ctx.strokeStyle = '#111'; lw(0.9);
+    for (let k = 1; k < 12; k++) {
+      const a = [];
+      for (let dec = -EPS; dec <= EPS + 0.01; dec += 1) {
+        const H0 = Math.acos(Math.max(-1, Math.min(1, -Math.tan(o.lat * R) * Math.tan(dec * R)))) / R;
+        a.push([dec, o.lon - (-H0 + k * 2 * H0 / 12)]);
+      }
+      ctx.beginPath(); polyline(ctx, P, a); ctx.stroke();
+      const q = P.fwd(EPS + 3, o.lon - (-180 * 0.7 + k * 2 * 180 * 0.7 / 12) * 0.98);
+      if (q) text(ctx, String(k), q[0], q[1], `bold ${11 * u}px Georgia`, '#111');
+    }
+  }
+  if (opt.mag) {
+    ctx.strokeStyle = '#b03ab0'; lw(1.2); ctx.beginPath(); polyline(ctx, P, MAG_TRACK.map(([, a, b]) => [a, b])); ctx.stroke();
+    for (const [y, a, b] of MAG_TRACK) { const q = P.fwd(a, b); if (q) { ctx.fillStyle = '#b03ab0'; ctx.beginPath(); ctx.arc(q[0], q[1], 1.8 * u, 0, TAU); ctx.fill(); if (y % 50 < 5 || y === 2025) text(ctx, String(y), q[0] + 4 * u, q[1] - 6 * u, `${9 * u}px system-ui`, '#7a2a7a', 'left'); } }
+    const q = P.fwd(...MAG.dip); if (q) { ctx.fillStyle = '#b03ab0'; ctx.beginPath(); ctx.arc(q[0], q[1], 4 * u, 0, TAU); ctx.fill(); text(ctx, 'N magnetico', q[0] + 6 * u, q[1] + 8 * u, `bold ${10 * u}px system-ui`, '#7a2a7a', 'left'); }
+    const g = P.fwd(...MAG.geom); if (g && opt.geom) { ctx.strokeStyle = '#b03ab0'; lw(1.5); ctx.beginPath(); ctx.arc(g[0], g[1], 4 * u, 0, TAU); ctx.stroke(); text(ctx, 'polo geomagnetico', g[0] + 6 * u, g[1], `${9 * u}px system-ui`, '#7a2a7a', 'left'); }
+    if (opt.bussola) {   // compass at the observer vs true meridian
+      const m = [], t = []; for (let d = 0; d <= 40; d += 1) { m.push(dest(o.lat, o.lon, DECL[opt.oss], d)); t.push(dest(o.lat, o.lon, 0, d)); }
+      ctx.setLineDash([5 * u, 3 * u]); ctx.strokeStyle = '#b03ab0'; lw(1.4); ctx.beginPath(); polyline(ctx, P, m); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (opt.azMag) {   // magnetic meridian on the astrolabe plate
+      const a = []; for (let h = 0; h <= 90; h += 2) a.push(azAltToGround(DECL[opt.oss], h, o.lat, o.lon));
+      ctx.setLineDash([5 * u, 3 * u]); ctx.strokeStyle = '#b03ab0'; lw(1.4); ctx.beginPath(); polyline(ctx, P, a); ctx.stroke(); ctx.setLineDash([]);
+      const q2 = P.fwd(...a[10]); if (q2) text(ctx, `bussola ${DECL[opt.oss]}°E`, q2[0] - 4 * u, q2[1], `${9 * u}px system-ui`, '#7a2a7a', 'right');
+    }
+  }
+  if (opt.rete) {
+    const pt = l => P.fwd(...sk.gp(...eclToEq(l, 0)));
+    const a = pt(90), b = pt(270);
+    if (a && b) {
+      const cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2, rr = Math.hypot(a[0] - b[0], a[1] - b[1]) / 2, w = opt.reteW * rr;
+      ctx.strokeStyle = opt.reteCol; ctx.lineWidth = w; ctx.globalAlpha = opt.reteAlpha; ctx.beginPath(); ctx.arc(cx, cy, rr - w / 2, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = opt.reteLine; lw(1); ctx.beginPath(); ctx.arc(cx, cy, rr, 0, TAU); ctx.stroke(); ctx.beginPath(); ctx.arc(cx, cy, rr - w, 0, TAU); ctx.stroke();
+      for (let k = 0; k < 12; k++) {
+        const p = pt(30 * k), ang = Math.atan2(p[1] - cy, p[0] - cx);
+        ctx.beginPath(); ctx.moveTo(cx + rr * Math.cos(ang), cy + rr * Math.sin(ang)); ctx.lineTo(cx + (rr - w) * Math.cos(ang), cy + (rr - w) * Math.sin(ang)); ctx.stroke();
+        const m = pt(30 * k + 15), am = Math.atan2(m[1] - cy, m[0] - cx);
+        text(ctx, SIGNS[k], cx + (rr - w / 2) * Math.cos(am), cy + (rr - w / 2) * Math.sin(am), `${Math.max(9, w * 0.6)}px DejaVu Sans, sans-serif`, opt.glyphCol);
+      }
+      const v = pt(0); if (v) { text(ctx, '✶', v[0], v[1], `${14 * u}px sans-serif`, '#fff7c0'); }
+    }
+  }
+  if (opt.stelle) {
+    for (const s of STARS) {
+      const q = P.fwd(...sk.gp(s.ra, s.dec)); if (!q) continue;
+      ctx.fillStyle = opt.starCol; ctx.beginPath(); ctx.arc(q[0], q[1], (s.nome === 'Polare' ? 2.6 : 2) * u, 0, TAU); ctx.fill();
+      if (opt.starNames) text(ctx, s.nome, q[0] + 4 * u, q[1] - 5 * u, `${8.5 * u}px system-ui`, opt.starCol, 'left');
+    }
+  }
+  const centre = [P.cx, P.cy];
+  if (opt.sole) {
+    if (opt.traccia) {   // subsolar track over the current day
+      const a = []; for (let h = -12; h <= 12; h += 0.25) { const k = sky(S.date + h * 36e5); a.push(k.sun); }
+      ctx.strokeStyle = '#e8b923'; lw(1.6); ctx.beginPath(); polyline(ctx, P, a); ctx.stroke();
+    }
+    const q = P.fwd(...sk.sun);
+    if (q) {
+      if (opt.mano) { ctx.strokeStyle = '#c9a227'; lw(3); ctx.beginPath(); ctx.moveTo(...centre); const e = P.at(opt.mano, screenAng(centre, q) / R); ctx.lineTo(...e); ctx.stroke();
+        ctx.fillStyle = '#e8c547'; ctx.beginPath(); ctx.arc(e[0], e[1], 5 * u, 0, TAU); ctx.fill(); }
+      if (opt.regola) { ctx.strokeStyle = '#6b4c10'; lw(4); const t = screenAng(centre, q) / R; ctx.beginPath(); ctx.moveTo(...P.at(opt.regola, t + 180)); ctx.lineTo(...P.at(opt.regola, t)); ctx.stroke(); }
+      ctx.fillStyle = '#f5c518'; ctx.strokeStyle = '#8a6a00'; lw(1); ctx.beginPath(); ctx.arc(q[0], q[1], 7 * u, 0, TAU); ctx.fill(); ctx.stroke();
+    }
+  }
+  if (opt.luna) {
+    const q = P.fwd(...sk.moon), s = P.fwd(...sk.sun);
+    if (q) {
+      if (opt.mano) { ctx.strokeStyle = '#9aa0ad'; lw(2); ctx.beginPath(); ctx.moveTo(...centre); ctx.lineTo(...P.at(opt.mano * 0.92, screenAng(centre, q) / R)); ctx.stroke(); }
+      moonDisc(ctx, q[0], q[1], 6.5 * u, sk.elong, s ? screenAng(q, s) : 0);
+    }
+  }
+  if (opt.oss2) { const q = P.fwd(...obs); if (q) { ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.arc(q[0], q[1], 4.5 * u, 0, TAU); ctx.fill(); text(ctx, o.nome[0] + o.nome.slice(1).toLowerCase(), q[0] + 7 * u, q[1], `bold ${10 * u}px system-ui`, '#c0392b', 'left'); } }
+  if (S.hover) {
+    const q = P.fwd(...S.hover);
+    if (q) { ctx.strokeStyle = '#d0206a'; lw(1.5); ctx.beginPath(); ctx.arc(q[0], q[1], 7 * u, 0, TAU); ctx.moveTo(q[0] - 11 * u, q[1]); ctx.lineTo(q[0] + 11 * u, q[1]); ctx.moveTo(q[0], q[1] - 11 * u); ctx.lineTo(q[0], q[1] + 11 * u); ctx.stroke(); }
+  }
+}
+
+function hourRing(ctx, P, r1, r2, opt) {
+  const u = ctx.canvas.width / 600;
+  ctx.fillStyle = opt.bg; ctx.beginPath(); ctx.arc(P.cx, P.cy, r2, 0, TAU); ctx.arc(P.cx, P.cy, r1, 0, TAU, true); ctx.fill('evenodd');
+  ctx.strokeStyle = opt.fg; ctx.lineWidth = 1 * u; ctx.beginPath(); ctx.arc(P.cx, P.cy, r1, 0, TAU); ctx.stroke(); ctx.beginPath(); ctx.arc(P.cx, P.cy, r2, 0, TAU); ctx.stroke();
+  for (let h = 0; h < 24; h++) {
+    const th = h * 15;   // 0 at top = noon
+    ctx.beginPath(); ctx.moveTo(...P.at(r1, th + 7.5)); ctx.lineTo(...P.at(r1 + (r2 - r1) * 0.25, th + 7.5)); ctx.stroke();
+    const [x, y] = P.at((r1 + r2) / 2, th);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(th * R); text(ctx, ROMAN[h % 12], 0, 0, `bold ${(r2 - r1) * 0.5}px Georgia`, opt.fg); ctx.restore();
+  }
+}
+
+// ---------- panels ----------
+const sunAltFn = sk => (la, lo) => altOf(la, lo, ...sk.sun);
+function panelOverlay(sk) {
+  const ctx = ctxs[0], W = ctx.canvas.width, u = W / 600, o = OSS[S.oss];
+  const center = S.centro === 'geo' ? [90, 0] : S.centro === 'mag' ? MAG.dip : MAG.geom;
+  const m = S.morph, maxC = m > 0.02 ? Math.min(180, 2 * Math.atan(((1 - m) * 2 + m * 6) / m) / R) : 180;
+  const req = W * 0.44 / ((1 - m) * maxC / 90 + m * Math.tan(maxC * R / 2));
+  const P = makeProj({ center, up: [o.lat, o.lon], m, req, cx: W / 2, cy: W / 2, maxC: Math.min(maxC, 179.5) });
+  ctx.fillStyle = '#e9e4da'; ctx.fillRect(0, 0, W, W);
+  ctx.save(); ctx.beginPath(); ctx.arc(P.cx, P.cy, P.rmax, 0, TAU); ctx.fillStyle = '#9cc3d9'; ctx.fill(); ctx.clip();
+  drawSky(ctx, P, sk, {
+    oss: S.oss, terre: L.terre, landCol: '#e3d3a6', zoneOver: L.zone,
+    griglia: L.griglia, gridCol: 'rgba(80,60,20,0.35)', tropCol: '#a0521d', piatto: L.piatto, plateCol: 'rgba(30,60,120,0.55)', orizz: L.orizz,
+    mag: L.mag, geom: true, bussola: true, rete: L.rete, reteW: 0.12, reteCol: '#1d3b78', reteAlpha: 0.55, reteLine: '#1d3b78', glyphCol: '#fff',
+    stelle: L.stelle, starCol: '#1a1a1a', starNames: true, sole: L.sole, traccia: true, luna: L.luna, oss2: true,
+  });
+  ctx.restore();
+  ctx.strokeStyle = '#6b5a35'; ctx.lineWidth = 1.5 * u; ctx.beginPath(); ctx.arc(P.cx, P.cy, P.rmax, 0, TAU); ctx.stroke();
+  if (L.ore && S.centro === 'geo') hourRing(ctx, P, Math.min(P.rmax + 3 * u, W * 0.455), W * 0.495, { bg: '#2a2418', fg: '#e8c547' });
+  const lab = m < 0.05 ? 'Gleason: distanze vere dal polo' : m > 0.95 ? 'astrolabio: proiezione stereografica' : `a metà strada (${Math.round(m * 100)}%)`;
+  text(ctx, lab, 10 * u, 14 * u, `bold ${12 * u}px system-ui`, '#4a3b15', 'left');
+  return P;
+}
+
+function panelOrloj(sk) {
+  const ctx = ctxs[1], W = ctx.canvas.width, u = W / 600, o = OSS.praga;
+  const rc = W * 0.33, req = rc / Math.tan(C_CAP * R / 2);
+  const P = makeProj({ center: [90, 0], up: [o.lat, o.lon], m: 1, req, cx: W / 2, cy: W / 2, maxC: C_CAP });
+  ctx.fillStyle = '#e9e4da'; ctx.fillRect(0, 0, W, W);
+  // Bohemian ring: 24 at today's sunset
+  const H0 = Math.acos(Math.max(-1, Math.min(1, -Math.tan(o.lat * R) * Math.tan(sk.sdec * R)))) / R;
+  const r3 = W * 0.48, r2 = W * 0.42;
+  ctx.fillStyle = '#2a2418'; ctx.beginPath(); ctx.arc(P.cx, P.cy, r3, 0, TAU); ctx.fill();
+  for (let k = 1; k <= 24; k++) { const [x, y] = P.at((r2 + r3) / 2, H0 + k * 15); ctx.save(); ctx.translate(x, y); ctx.rotate((H0 + k * 15) * R); text(ctx, String(k), 0, 0, `bold ${13 * u}px Georgia`, '#e8c547'); ctx.restore(); }
+  hourRing(ctx, P, rc + 2 * u, r2, { bg: '#3a2f1c', fg: '#e8c547' });
+  ctx.save(); ctx.beginPath(); ctx.arc(P.cx, P.cy, rc, 0, TAU); ctx.clip();
+  drawSky(ctx, P, sk, {
+    oss: 'praga', zone: true, zoneObs: [o.lat, o.lon], zoneCols: ['#3f6fb0', '#9c3a28', '#141414'],
+    griglia: false, ineguali: true, mag: L.mag, rete: true, reteW: 0.13, reteCol: '#16233f', reteAlpha: 1, reteLine: '#e8c547', glyphCol: '#e8c547',
+    stelle: false, sole: true, mano: rc * 1.02, luna: true,
+  });
+  ctx.strokeStyle = '#e8c547'; ctx.lineWidth = 1.6 * u;
+  for (const la of [EPS, 0, -EPS + 0.3]) { ctx.beginPath(); polyline(ctx, P, circleLL(la)); ctx.stroke(); }
+  ctx.strokeStyle = '#e8c547'; ctx.lineWidth = 1.2 * u; ctx.beginPath(); polyline(ctx, P, smallCircle([o.lat, o.lon], 90)); ctx.stroke();
+  const t = (s, la, lo) => { const q = P.fwd(la, lo); if (q) text(ctx, s, q[0], q[1], `bold ${10 * u}px Georgia`, '#e8c547'); };
+  t('ORTVS', 6, o.lon + 100); t('OCCASVS', 6, o.lon - 100); t('AVRORA', -16, o.lon + 120); t('CREPVSCVLVM', -16, o.lon - 120); t('NOX', -16, o.lon + 180);
+  ctx.restore();
+  if (L.mag) { const q = P.fwd(...MAG.dip); if (q) { ctx.fillStyle = '#d070d0'; ctx.beginPath(); ctx.arc(q[0], q[1], 3.5 * u, 0, TAU); ctx.fill(); } }
+  return P;
+}
+
+function panelAstro(sk) {
+  const ctx = ctxs[2], W = ctx.canvas.width, u = W / 600, o = OSS[S.oss];
+  const rc = W * 0.37, req = rc / Math.tan(C_CAP * R / 2);
+  const P = makeProj({ center: [90, 0], up: [o.lat, o.lon], m: 1, req, cx: W / 2, cy: W / 2, maxC: C_CAP });
+  ctx.fillStyle = '#e9e4da'; ctx.fillRect(0, 0, W, W);
+  const r2 = W * 0.47;
+  ctx.fillStyle = '#b8913c'; ctx.beginPath(); ctx.arc(P.cx, P.cy, r2, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#3a2a08'; ctx.lineWidth = 1 * u;
+  for (let a = 0; a < 360; a += 5) { ctx.beginPath(); ctx.moveTo(...P.at(rc + 2 * u, a)); ctx.lineTo(...P.at(rc + (a % 15 ? 6 : 11) * u, a)); ctx.stroke(); }
+  for (let h = 0; h < 24; h++) { const [x, y] = P.at(rc + 22 * u, h * 15); ctx.save(); ctx.translate(x, y); ctx.rotate(h * 15 * R); text(ctx, ROMAN[h % 12], 0, 0, `bold ${12 * u}px Georgia`, '#3a2a08'); ctx.restore(); }
+  ctx.save(); ctx.beginPath(); ctx.arc(P.cx, P.cy, rc, 0, TAU); ctx.fillStyle = '#efe6cf'; ctx.fill(); ctx.clip();
+  drawSky(ctx, P, sk, {
+    oss: S.oss, griglia: false, piatto: true, plateCol: '#5a4a2a', orizz: true, mag: L.mag, azMag: true,
+    rete: true, reteW: 0.07, reteCol: '#9b7428', reteAlpha: 0.85, reteLine: '#5a3f0a', glyphCol: '#2a1a00',
+    stelle: true, starCol: '#7a1f12', starNames: true, sole: true, regola: rc, luna: true,
+  });
+  ctx.strokeStyle = '#3a2a08'; ctx.lineWidth = 1.2 * u;
+  for (const la of [EPS, 0]) { ctx.beginPath(); polyline(ctx, P, circleLL(la)); ctx.stroke(); }
+  const z = P.fwd(o.lat, o.lon); if (z) text(ctx, '+', z[0], z[1], `${16 * u}px system-ui`, '#3a2a08');
+  ctx.restore();
+  $('astrotit').textContent = `timpano di ${o.nome[0] + o.nome.slice(1).toLowerCase()}, ${o.lat.toFixed(1).replace('.', ',')}°`;
+  return P;
+}
+
+function panelGleason(sk) {
+  const ctx = ctxs[3], W = ctx.canvas.width, u = W / 600, o = OSS[S.oss];
+  const P = makeProj({ center: [90, 0], up: [o.lat, o.lon], m: 0, req: W * 0.41 / 2, cx: W / 2, cy: W / 2, maxC: 180 });
+  ctx.fillStyle = '#e9e4da'; ctx.fillRect(0, 0, W, W);
+  ctx.save(); ctx.beginPath(); ctx.arc(P.cx, P.cy, P.rmax, 0, TAU); ctx.fillStyle = '#d9e4e0'; ctx.fill(); ctx.clip();
+  drawSky(ctx, P, sk, {
+    oss: S.oss, terre: true, landCol: '#e8d9a8', zoneOver: true,
+    griglia: true, gridCol: 'rgba(80,60,20,0.35)', tropCol: '#a0521d',
+    mag: L.mag, geom: false, bussola: true, sole: true, traccia: true, luna: true, oss2: true, stelle: L.stelle, starCol: '#333', starNames: false, orizz: L.orizz,
+  });
+  ctx.restore();
+  ctx.strokeStyle = '#6b5a35'; ctx.lineWidth = 1.5 * u; ctx.beginPath(); ctx.arc(P.cx, P.cy, P.rmax, 0, TAU); ctx.stroke();
+  hourRing(ctx, P, P.rmax + 3 * u, W * 0.49, { bg: '#efe3c2', fg: '#4a3b15' });
+  return P;
+}
+
+// ---------- Moon panel ----------
+function parallactic(dec, H, phi) { return Math.atan2(Math.sin(H * R), Math.tan(phi * R) * Math.cos(dec * R) - Math.sin(dec * R) * Math.cos(H * R)); }
+// ---------- 3D: il globo ----------
+const host = $('three');
+const ren = new THREE.WebGLRenderer({ antialias: true }); ren.setPixelRatio(devicePixelRatio); host.appendChild(ren.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0e1a);
+const cam = new THREE.PerspectiveCamera(35, 1, 0.05, 200); cam.position.set(2.2, 4.6, 5.6);
+const ctl = new OrbitControls(cam, ren.domElement); ctl.enableDamping = true; ctl.target.set(0, 0.25, 0);
+scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+const sunLight = new THREE.DirectionalLight(0xffffff, 2.2); scene.add(sunLight); scene.add(sunLight.target);
+const v3 = (lat, lon) => new THREE.Vector3(Math.cos(lat * R) * Math.cos(lon * R), Math.sin(lat * R), -Math.cos(lat * R) * Math.sin(lon * R));
+const place = (lat, lon, r) => v3(lat, lon).multiplyScalar(r);
+const earthGeo = new THREE.SphereGeometry(1, 120, 60);
+const eLL = []; { const p = earthGeo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); eLL.push([Math.asin(Math.max(-1, Math.min(1, y))) / R, Math.atan2(-z, x) / R]); } }
+earthGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(eLL.length * 3), 3));
+const earth = new THREE.Mesh(earthGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); scene.add(earth);
+// fix the seam/pole vertices so the disc rim is a ring, not a point
+{ const p = earthGeo.attributes.position, uv = earthGeo.attributes.uv; for (let i = 0; i < p.count; i++) eLL[i][1] = mod(uv.getX(i) * 360 + 180, 360) - 180 + (uv.getX(i) === 1 ? 360 : 0) - 180 + 180; }
+function lineObj(color, opacity = 1) { const m = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity })); scene.add(m); return m; }
+const railLines = lineObj(0xc9a227, 0.6), todayLine = lineObj(0xffd23a), moonPath = lineObj(0xb8bcc8, 0.6);
+const landLines = lineObj(0x3a2a10), gridLines = lineObj(0xa0521d, 0.9), magLines = lineObj(0xd070d0), eclLines = lineObj(0x6a8cff, 0.7), zenLine = lineObj(0xff6060), axisLine = lineObj(0xffffff, 0.35);
+function segs(obj, polys, fn) {
+  const a = [];
+  for (const pl of polys) for (let i = 0; i < pl.length - 1; i++) { const p = fn(...pl[i]), q = fn(...pl[i + 1]); if (p.distanceTo(q) < 0.6) a.push(p.x, p.y, p.z, q.x, q.y, q.z); }
+  obj.geometry.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); obj.geometry.computeBoundingSphere();
+}
+const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(0.16, 24, 12), new THREE.MeshBasicMaterial({ color: 0xffd23a })); scene.add(sunMesh);
+const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(0.11, 32, 16), new THREE.MeshLambertMaterial({ color: 0xdddddd })); scene.add(moonMesh);
+sunLight.target = moonMesh;
+const starPts = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xffffff, size: 0.09 })); scene.add(starPts);
+const mkDot = c => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), new THREE.MeshBasicMaterial({ color: c })); scene.add(m); return m; };
+const obsDot = mkDot(0xff4040), magDot = mkDot(0xd070d0), hovDot = mkDot(0xff2a8a), subSun = mkDot(0xffd23a), subMoon = mkDot(0xcfd3dd);
+let last3 = null;
+function frame3(sk) {
+  const o = OSS[S.oss];
+  const E = (la, lo, h = 0) => place(la, lo, 1 + h);
+  if (last3 !== S.oss) {
+    const p = earthGeo.attributes.position;
+    eLL.forEach(([la, lo], i) => { const q = E(la, lo); p.setXYZ(i, q.x, q.y, q.z); });
+    p.needsUpdate = true; earthGeo.computeBoundingSphere();
+    segs(landLines, LANDS, (la, lo) => E(la, lo, 0.004));
+    segs(gridLines, [EPS, 0, -EPS].map(circleLL), (la, lo) => E(la, lo, 0.003));
+    segs(magLines, [MAG_TRACK.map(([, a, b]) => [a, b])], (la, lo) => E(la, lo, 0.006));
+    last3 = S.oss;
+  }
+  // giorno e notte misurati
+  const col = earthGeo.attributes.color;
+  eLL.forEach(([la, lo], i) => {
+    const a = altOf(la, lo, ...sk.sun), t = a > 0 ? 1 : a > -18 ? 0.55 + a / 18 * 0.35 : 0.2;
+    col.setXYZ(i, 0.36 * t + 0.05, 0.55 * t + 0.06, 0.78 * t + 0.12);
+  });
+  col.needsUpdate = true;
+  const SUNH = (la, lo) => place(la, lo, 6), MOONH = (la, lo) => place(la, lo, 3.2);
+  railLines.visible = todayLine.visible = moonPath.visible = $('binari').checked;
+  segs(railLines, [EPS, 0, -EPS].map(circleLL), SUNH);
+  segs(todayLine, [circleLL(sk.sun[0])], SUNH);
+  segs(moonPath, [circleLL(sk.moon[0])], MOONH);
+  sunMesh.position.copy(place(...sk.sun, 6));
+  moonMesh.position.copy(place(...sk.moon, 3.2));
+  sunLight.position.copy(sunMesh.position);
+  const sp = []; for (const s of STARS) { const q = CIELO(...sk.gp(s.ra, s.dec)); sp.push(q.x, q.y, q.z); }
+  starPts.geometry.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+  const ecl = []; for (let l = 0; l <= 360; l += 3) ecl.push(sk.gp(...eclToEq(l, 0)));
+  segs(eclLines, [ecl], CIELO);
+  obsDot.position.copy(E(o.lat, o.lon, 0.01)); magDot.position.copy(E(...MAG.dip, 0.01));
+  subSun.position.copy(E(...sk.sun, 0.01)); subMoon.position.copy(E(...sk.moon, 0.01));
+  hovDot.visible = !!S.hover; if (S.hover) hovDot.position.copy(E(...S.hover, 0.012));
+  const zp = [E(o.lat, o.lon), CIELO(o.lat, o.lon)], ax = [E(90, 0), CIELO(90, 0), E(-90, 0), CIELO(-90, 0)];
+  zenLine.geometry.setAttribute('position', new THREE.Float32BufferAttribute(zp.flatMap(v => [v.x, v.y, v.z]), 3));
+  axisLine.geometry.setAttribute('position', new THREE.Float32BufferAttribute(ax.flatMap(v => [v.x, v.y, v.z]), 3));
+  const trueAlt = altOf(o.lat, o.lon, ...sk.sun);
+  const nm = o.nome[0] + o.nome.slice(1).toLowerCase();
+  const lag = sk.elong;
+  $('num3').textContent =
+`Sole: oggi allo zenit sul parallelo ${sk.sun[0].toFixed(1)}°
+ altezza sopra l'orizzonte di ${nm}: ${trueAlt.toFixed(1)}°${trueAlt < 0 ? ' (è sotto l\'orizzonte)' : ''}
+Luna: 14,5° all'ora, ${lag.toFixed(0)}° indietro rispetto al Sole (${Math.round(lag / 12.2)} giorni dalla luna nuova) → illuminata al ${Math.round((1 - Math.cos(sk.elong * R)) / 2 * 100)}%`;
+  ren.render(scene, cam);
+}
+const CIELO = (la, lo) => v3(la, lo).multiplyScalar(7);
+
+// ---------- readouts ----------
+function readouts(sk) {
+  const o = OSS[S.oss], d = new Date(S.date);
+  $('clock').textContent = d.toLocaleString('it-IT', { timeZone: 'Europe/Rome', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const H = s180(o.lon - sk.sun[1]), sol = 12 + H / 15;
+  const req = 1, rG = (90 - sk.sdec) / 90, rA = Math.tan((45 - sk.sdec / 2) * R);
+  $('numCorr').textContent =
+`Sole adesso: in ${SIGN_IT[Math.floor(sk.lam / 30)]}, declinazione ${sk.sdec.toFixed(1)}°
+ punto subsolare  ${Math.abs(sk.sun[0]).toFixed(1)}°${sk.sun[0] < 0 ? 'S' : 'N'}  ${Math.abs(sk.sun[1]).toFixed(1)}°${sk.sun[1] < 0 ? 'W' : 'E'}
+ angolo orario a ${o.nome[0] + o.nome.slice(1).toLowerCase()}: ${H.toFixed(1)}° → ora solare ${hm(sol)}
+ distanza dal centro (equatore = 1):
+   Gleason     ${rG.toFixed(3)}
+   astrolabio  ${rA.toFixed(3)}`;
+  const dm = angDist(MAG.dip, [90, 0]);
+  $('numMag').textContent =
+`nord magnetico 2025: ${MAG.dip[0]}°N ${MAG.dip[1]}°E
+ dal nord geografico: ${dm.toFixed(2)}° ≈ ${Math.round(dm * 111.2)} km
+ Polare: ${(90 - 89.264).toFixed(2)}° dal polo celeste
+ bussola a ${o.nome[0] + o.nome.slice(1).toLowerCase()}: ~${DECL[S.oss]}° a est del nord vero`;
+}
+
+// ---------- hover: same point in every panel ----------
+let PROJ = [];
+CV.forEach((c, i) => {
+  c.addEventListener('mousemove', e => {
+    const b = c.getBoundingClientRect(), x = (e.clientX - b.left) * c.width / b.width, y = (e.clientY - b.top) * c.height / b.height;
+    const ll = PROJ[i] && PROJ[i].inv(x, y);
+    S.hover = ll;
+    const tip = $('tip');
+    if (!ll) { tip.style.display = 'none'; return; }
+    const o = OSS[S.oss], alt = altOf(o.lat, o.lon, ...ll), H = s180(o.lon - ll[1]);
+    tip.style.display = 'block'; tip.style.left = e.clientX + 14 + 'px'; tip.style.top = e.clientY + 10 + 'px';
+    tip.textContent = `a terra: ${Math.abs(ll[0]).toFixed(1)}°${ll[0] < 0 ? 'S' : 'N'} ${Math.abs(ll[1]).toFixed(1)}°${ll[1] < 0 ? 'W' : 'E'}\nin cielo: declinazione ${ll[0].toFixed(1)}°, angolo orario ${H.toFixed(0)}°\nvisto da ${o.nome[0] + o.nome.slice(1).toLowerCase()}: altezza ${alt.toFixed(0)}°`;
+  });
+  c.addEventListener('mouseleave', () => { S.hover = null; $('tip').style.display = 'none'; });
+});
+
+// ---------- controls ----------
+const toLocalInput = t => { const d = new Date(t - new Date(t).getTimezoneOffset() * 6e4); return d.toISOString().slice(0, 16); };
+function setSpeed(v) { S.speed = v; document.querySelectorAll('#vel button').forEach(b => b.classList.toggle('on', +b.dataset.v === v)); }
+$('vel').onclick = e => { if (e.target.dataset.v) setSpeed(+e.target.dataset.v); };
+$('adesso').onclick = () => { S.date = Date.now(); setSpeed(1); };
+$('imposta').onclick = () => { const t = new Date($('quando').value).getTime(); if (!isNaN(t)) { S.date = t; setSpeed(0); } };
+$('oss').onchange = e => { S.oss = e.target.value; dirty(); };
+$('morph').oninput = e => { S.morph = +e.target.value; };
+$('centro').onchange = e => { S.centro = e.target.value; };
+const q = new URLSearchParams(location.search);
+if (q.get('quando')) { const t = Date.parse(q.get('quando').replace(' ', '+')); if (!isNaN(t)) S.date = t; }
+setSpeed(q.has('vel') ? +q.get('vel') : (q.get('quando') ? 0 : 1));
+if (q.get('morph')) $('morph').value = S.morph = +q.get('morph');
+if (q.get('centro')) $('centro').value = S.centro = q.get('centro');
+if (q.get('oss')) $('oss').value = S.oss = q.get('oss');
+for (const k of (q.get('mostra') || '').split(',').filter(Boolean)) { const el = document.querySelector(`[data-k="${k}"]`); if (el) { el.checked = true; L[k] = true; } }
+for (const id of (q.get('spunta') || '').split(',').filter(Boolean)) if ($(id)) $(id).checked = true;
+
+function size3() { const w = host.clientWidth; ren.setSize(w, w); cam.aspect = 1; cam.updateProjectionMatrix(); }
+addEventListener('resize', () => { fit(); size3(); });
+fit(); size3();
+
+let prev = performance.now(), inputTick = 0;
+let loopErr = null;
+function loop(t) {
+  try { step(t); } catch (e) { if (String(e) !== loopErr) { loopErr = String(e); console.error(e); } }
+  requestAnimationFrame(loop);
+}
+function step(t) {
+  const dt = Math.min(0.2, (t - prev) / 1000); prev = t;
+  S.date += dt * 1000 * S.speed;
+  if (++inputTick % 15 === 0 && document.activeElement !== $('quando')) $('quando').value = toLocalInput(S.date);
+  const sk = sky(S.date);
+  const vis = i => CV[i].width > 0;
+  PROJ = [vis(0) && panelOverlay(sk), vis(1) && panelOrloj(sk), vis(2) && panelAstro(sk), vis(3) && panelGleason(sk)];
+  readouts(sk);
+  ctl.update(); if (host.clientWidth > 0) frame3(sk);
+}
+requestAnimationFrame(loop);
+window.__mappe = { S, L, sky, makeProj, cam, ctl, ready: true };
+</script>
+</body></html>

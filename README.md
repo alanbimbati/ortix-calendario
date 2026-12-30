@@ -7,18 +7,20 @@ Nessun account, nessun servizio Google, nessun sito contattato: il permesso di r
 Al primo avvio propone di importare gli eventi di Google Calendar, dai calendari del telefono o dal file esportato. A scelta mostra 13 mesi da 28 giorni
 e gli anni contati secondo Fomenko; gli eventi restano salvati con le date normali.
 
+
 "Ortix Calendario" è un nome provvisorio. Il progetto non è legato a Google.
+
 
 ## Licenza
 
-[GNU GPL versione 3](LICENSE) (dalla 0.4.0). App originale, non un fork.
+[GNU GPL versione 3 o successiva](LICENSE) (dalla 0.4.0). App originale, non un fork.
 Usa librerie di terze parti con licenza Apache 2.0.
 
 ## English
 
 Ortix Calendario is an Android calendar with no account and no cloud: every event is an `.ics` file in a folder you choose,
-optionally synced with Syncthing. Original app, not a fork, not affiliated with Google. Italian interface, tested on an emulator only.
-Licensed under the [GNU GPL 3.0](LICENSE) since 0.4.0. Third-party libraries are Apache 2.0
+optionally synced with Syncthing. Original app, not a fork, not affiliated with Google. Italian interface, Android 7.1+, tested mostly on an emulator.
+Licensed under the [GNU GPL 3.0 or later](LICENSE) since 0.4.0. Third-party libraries are Apache 2.0
 ([lib-recur](https://github.com/dmfs/lib-recur) by Marten Gajda, AndroidX, Kotlin).
 
 ## Compilare

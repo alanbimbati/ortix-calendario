@@ -86,6 +86,37 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_month" />
         </receiver>
 
+        <!-- I widget della sezione Cronologia: spenti finché la sezione non viene accesa (cronologia/Eventi.kt, Componenti),
+             così chi non la usa non li trova nell'elenco dei widget. -->
+        <receiver android:name=".cronologia.CalendarWidget" android:enabled="false" android:exported="true" android:label="Calendario di Fomenko">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cronologia_calendar" />
+        </receiver>
+        <receiver android:name=".cronologia.EventsWidget" android:enabled="false" android:exported="true" android:label="13 mesi con eventi">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cronologia_events" />
+        </receiver>
+        <receiver android:name=".cronologia.ClockWidget" android:enabled="false" android:exported="true" android:label="Orologio di Praga">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cronologia_clock" />
+        </receiver>
+        <receiver android:name=".cronologia.AstroWidget" android:enabled="false" android:exported="true" android:label="Astrolabio">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cronologia_astro" />
+        </receiver>
+        <receiver android:name=".cronologia.GleasonWidget" android:enabled="false" android:exported="true" android:label="Mappa di Gleason">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/cronologia_gleason" />
+        </receiver>
+        <receiver android:name=".cronologia.Widgets$Ticker" android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <!-- WorkManager parte da App (Configuration.Provider). -->
         <provider android:name="androidx.startup.InitializationProvider" android:authorities="${applicationId}.androidx-startup" android:exported="false" tools:node="merge">
             <meta-data android:name="androidx.work.WorkManagerInitializer" android:value="androidx.startup" tools:node="remove" />

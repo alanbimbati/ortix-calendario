@@ -16,6 +16,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.automirrored.outlined.CallSplit
+import androidx.compose.material.icons.outlined.HourglassEmpty
+import it.ortix.calendario.cronologia.CronologiaHome
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -50,6 +52,8 @@ fun HomeScreen(m: Model, s: Snapshot, status: SyncStatus, today: LocalDate) {
     val scope = rememberCoroutineScope()
     var picker by remember { mutableStateOf(false) }
     var plus by remember { mutableStateOf(false) }
+    val section = m.section && m.settings.cronologia
+    BackHandler(section) { m.section = false }
     BackHandler(drawer.isOpen) { scope.launch { drawer.close() } }
     BackHandler(plus) { plus = false }
 
@@ -57,7 +61,8 @@ fun HomeScreen(m: Model, s: Snapshot, status: SyncStatus, today: LocalDate) {
         drawerState = drawer, gesturesEnabled = drawer.isOpen,
         drawerContent = { Drawer(m, s, status) { scope.launch { drawer.close() } } },
     ) {
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        if (section) CronologiaHome(m, s, today) { scope.launch { drawer.open() } }
+        else Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
             Column(Modifier.fillMaxSize().systemBarsPadding()) {
                 Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ scope.launch { drawer.open() } }) { Icon(Icons.Default.Menu, "Menu") }
@@ -142,8 +147,14 @@ private fun Drawer(m: Model, s: Snapshot, status: SyncStatus, close: () -> Unit)
             HorizontalDivider()
             Spacer(Modifier.height(8.dp))
             ViewMode.entries.forEach { v ->
-                NavigationDrawerItem({ Text(v.label) }, m.mode == v, { m.show(v); close() }, Modifier.height(48.dp).padding(end = 12.dp),
+                NavigationDrawerItem({ Text(v.label) }, !m.section && m.mode == v, { m.show(v); close() }, Modifier.height(48.dp).padding(end = 12.dp),
                     icon = { Icon(v.icon, null) }, shape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp),
+                    colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = Color.Transparent, selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer))
+            }
+            if (m.settings.cronologia) {
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                NavigationDrawerItem({ Text("Cronologia") }, m.section, { m.section = true; close() }, Modifier.height(48.dp).padding(end = 12.dp),
+                    icon = { Icon(Icons.Outlined.HourglassEmpty, null) }, shape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp),
                     colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = Color.Transparent, selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer))
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))

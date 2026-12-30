@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="mobile.css"><link data-app><title>Orloj di Praga – come si legge e come funziona</title>
+<style>
+body{margin:0;background:#f4f0e6;color:#222;font:16px/1.6 Georgia,serif}
+main{max-width:860px;margin:0 auto;padding:24px 20px 80px}
+h1{font-size:30px;margin:10px 0 4px}
+h2{font-size:23px;margin:42px 0 8px;border-bottom:2px solid #c9a63a;padding-bottom:4px}
+h3{font-size:18px;margin:24px 0 4px}
+.sub{color:#666;margin:0 0 20px}
+figure{margin:18px 0;text-align:center}
+figure img{max-width:100%;background:#fff;border-radius:6px}
+figcaption{font-size:14px;color:#555;margin-top:4px}
+.btn{display:inline-block;background:#d4af37;color:#222;text-decoration:none;padding:6px 12px;border-radius:6px;font:600 14px system-ui,sans-serif;margin:2px 4px 2px 0}
+.btn.alt{background:#e6dfcd}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0}
+td,th{border-bottom:1px solid #d8cfb8;padding:5px 8px;text-align:left;vertical-align:top}
+th{background:#ebe3cf}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+a.card{color:inherit;text-decoration:none}
+.card{background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 4px #0002;font-size:14px;line-height:1.45}
+.card img{width:100%;height:170px;object-fit:cover;background:#ddd}
+.card div{padding:8px 10px}
+.card b{font-size:15px}
+.note{background:#fff8e0;border-left:4px solid #d4af37;padding:8px 12px;font-size:15px}
+nav{font:14px system-ui,sans-serif;background:#fff;padding:10px 14px;border-radius:8px}
+nav a{color:#6b5414;margin-right:10px}
+code{background:#eee6d2;padding:1px 4px;border-radius:3px;font-size:14px}
+</style></head><body><main>
+<h1>Orologio astronomico di Praga</h1>
+<p class="sub">Come si legge, perché è disegnato così, come funziona il tuo modello stampabile.</p>
+<nav><a href="#astrolabio">Cos'è</a><a href="#esterno">Quadrante esterno</a><a href="#interno">Quadrante interno</a>
+<a href="#spicchi">Perché gli spicchi sono diversi</a><a href="#meccanismo">Gli ingranaggi</a><a href="#simili">Orologi simili</a>
+<a href="#stampa">Studiarlo e stamparlo</a></nav>
+<p><a class="btn" href="viewer.html">Apri il modello 3D animato</a> <a class="btn alt" href="astrolabio.html">Studia l'astrolabio (9 lezioni)</a> <a class="btn alt" href="mappe.html">Orologio, astrolabio e Gleason insieme</a></p>
+
+<h2 id="astrolabio">1. Un astrolabio che si muove da solo</h2>
+<p>Il quadrante è un <b>astrolabio</b>, lo strumento con cui astronomi e naviganti medievali calcolavano l'ora dalle stelle. Ha tre parti:</p>
+<ul>
+<li>un <b>disco fisso</b>, il "timpano": il cielo visto da Praga, con orizzonte, tropici ed equatore;</li>
+<li>un <b>anello girevole</b>, la "rete": l'eclittica, cioè la strada che il Sole percorre in un anno tra le costellazioni dello zodiaco;</li>
+<li>le <b>lancette</b> del Sole e della Luna.</li>
+</ul>
+<p>Su un astrolabio a mano giri tu la rete. A Praga, e nel tuo modello, la girano gli ingranaggi: il quadrante mostra in ogni momento il cielo vero.</p>
+<figure><img src="fronte.png" width="560"><figcaption>Il modello visto di fronte.</figcaption></figure>
+
+<h2 id="esterno">2. Il quadrante esterno: tre modi di contare le ore</h2>
+<p>Si legge tutto con la <b>mano d'oro</b>, la punta della lancetta del Sole.</p>
+
+<h3>Numeri romani: l'ora di oggi</h3>
+<p>Il primo anello d'oro ha I–XII ripetuti due volte: <b>XII in alto è mezzogiorno, XII in basso è mezzanotte</b>. La mano d'oro dà l'ora dell'Europa centrale; in estate aggiungi un'ora, perché l'orologio non segue l'ora legale. Questo anello non si muove mai.</p>
+
+<h3>Anello boemo: le ore dal tramonto</h3>
+<p>L'anello più esterno conta 24 ore a partire dal <b>tramonto</b>. È l'"ora ceca antica", che si usava a Praga nel Medioevo. Quando il Sole tramonta la mano è sul <b>24</b>; un'ora dopo è sull'1, e così via. Il giorno quindi finisce al tramonto, non a mezzanotte.</p>
+<p>Il tramonto cambia ora durante l'anno, dalle 16 circa di dicembre alle 20 e passa di giugno (ora solare). Per questo l'anello va <b>ruotato</b>: sul modello lo giri a mano ogni una o due settimane, mettendo il 24 sul punto in cui il cerchio del Sole incrocia l'orizzonte. Il viewer lo fa da solo se lasci attiva l'opzione "riallinea".</p>
+<p>Le cifre sono gotiche, nello stile chiamato Schwabacher. Somigliano a lettere greche, ma non lo sono. Le più strane: <b>4</b> sembra un otto aperto in basso, <b>5</b> una ч, <b>7</b> una Λ.</p>
+<figure><img src="guida/cifre_gotiche.svg"><figcaption>Le 24 cifre dell'anello boemo, come sono incise sul modello.</figcaption></figure>
+
+<h3>La stellina: il tempo siderale</h3>
+<p>Sull'anello dello zodiaco c'è una piccola stella, all'inizio dell'Ariete: è il <b>punto vernale</b>. Letta sui numeri romani dà il <b>tempo siderale</b>, l'ora delle stelle (con XII in alto = 0 h). Quando la stellina è in alto, le stelle dell'Ariete passano esattamente a sud. Un giorno siderale dura 23 h 56 min, quindi la stellina guadagna 4 minuti al giorno sulla mano d'oro e un giro intero in un anno.</p>
+
+<h2 id="interno">3. Il quadrante interno: dov'è il Sole nel cielo</h2>
+<h3>I colori: giorno, alba, notte</h3>
+<ul>
+<li><b>Blu</b>: il Sole è sopra l'orizzonte, è giorno. Il bordo inferiore del blu è l'<b>orizzonte</b>: a sinistra c'è ORTVS (dove sorge, a est), a destra OCCASVS (dove tramonta, a ovest).</li>
+<li><b>Rosso</b>: il Sole è sotto l'orizzonte ma meno di 18°: c'è ancora luce. AVRORA è l'alba, CREPVSCVLVM il crepuscolo.</li>
+<li><b>Nero</b>: il Sole è più di 18° sotto l'orizzonte. È NOX, la notte vera.</li>
+</ul>
+<h3>I tre cerchi: la stagione</h3>
+<p>I tre cerchi d'oro concentrici sono, dall'interno, il <b>tropico del Cancro</b>, l'<b>equatore</b> e il <b>tropico del Capricorno</b>. Il disco del Sole scorre lungo la sua lancetta: a fine giugno sta sul cerchio interno, agli equinozi su quello di mezzo, a fine dicembre su quello esterno. La distanza dal centro dice quindi la stagione. Si vede anche perché d'inverno le giornate sono corte: sul cerchio esterno il Sole fa un breve tratto nel blu e uno lungo nel nero.</p>
+<h3>Le ore ineguali (numeri neri 1–12)</h3>
+<p>Le linee curve con i numeri neri dividono il giorno, dall'alba al tramonto, in <b>12 parti uguali</b>, qualunque sia la stagione. È il modo antico di contare le ore, chiamate ore "ineguali" o "planetarie": la 6ª finisce sempre a mezzogiorno, ma d'estate un'ora del giorno dura 81 minuti e d'inverno 39. Si legge guardando la linea su cui sta il disco del Sole.</p>
+<h3>Zodiaco, Sole e Luna</h3>
+<p>L'anello blu scuro eccentrico porta i 12 segni. Il <b>segno sotto il disco del Sole</b> è quello in cui si trova il Sole. In dicembre, per esempio, è nel Sagittario. La <b>Luna</b> corre sullo stesso anello e il segno sotto di lei è quello in cui si trova. Quando raggiunge il Sole è luna nuova.</p>
+<p>La <b>palla della Luna</b>, metà argento e metà nera, mostra la fase. Gira di quanto la Luna si stacca dal Sole: tutta nera quando sono insieme (luna nuova), tutta argento quando sono opposti (luna piena).</p>
+<p class="note">Prova nel viewer: <a href="viewer.html?quando=2027-06-21T11:00:00Z&vel=1">solstizio d'estate a mezzogiorno</a> (Sole sul cerchio interno, alto nel blu) ·
+<a href="viewer.html?quando=2026-12-21T16:00:00Z&vel=60">21 dicembre, sera</a> (Sole sul cerchio esterno, appena entrato nel rosso) ·
+<a href="viewer.html?vel=2592000">un anno in 12 secondi</a> (guarda il Sole avanzare nello zodiaco e la stellina girare). Il pannello "Lettura del quadrante" a destra traduce in parole ciò che il quadrante mostra in quel momento.</p>
+
+<h2 id="spicchi">4. Perché gli spicchi non sono uguali</h2>
+<p>Sul quadrante interno niente è diviso in parti uguali: i segni dello zodiaco hanno larghezze diverse e le ore ineguali sono curve e di misure diverse. Non è un errore: è il cielo, che è una sfera, <b>schiacciato su un piano</b>.</p>
+<h3>La proiezione stereografica</h3>
+<p>Immagina di guardare la sfera celeste dal <b>polo sud</b> e di disegnare ogni stella dove la sua linea di vista attraversa il piano dell'equatore. Il polo nord finisce al centro del quadrante. Più una stella è a sud, più finisce lontano dal centro. È la stessa costruzione degli astrolabi da duemila anni. Ha due vantaggi: i cerchi del cielo restano cerchi (si tracciano col compasso) e gli angoli restano veri. In cambio le <b>dimensioni</b> cambiano: il cielo del sud si allarga, quello del nord si stringe.</p>
+<figure><img src="guida/proiezione.svg"><figcaption>Visti dal polo sud, il tropico del Capricorno (−23,4°) finisce molto più lontano dal centro del tropico del Cancro (+23,4°).</figcaption></figure>
+<h3>Lo zodiaco: spicchi da 20° a 44°</h3>
+<p>In cielo ogni segno occupa esattamente 30° di eclittica. Ma l'eclittica è inclinata di 23,4° rispetto all'equatore: metà sta a nord, metà a sud. Proiettata, diventa un cerchio <b>spostato rispetto al centro</b>, per questo l'anello è eccentrico. I segni del nord (Gemelli, Cancro, vicini al centro) escono stretti, quelli del sud (Sagittario, Capricorno) larghi. Visti dal centro dell'anello, i 30° diventano spicchi da circa 20° fino a 44°. Il Sole quindi sembra attraversare i segni invernali più "in fretta" sul quadrante, anche se impiega lo stesso tempo.</p>
+<figure><img src="guida/zodiaco_spicchi.svg" width="520"><figcaption>Larghezza di ogni segno sull'anello del modello, misurata dal centro dell'anello.</figcaption></figure>
+<h3>Le ore ineguali: curve e di lunghezza diversa</h3>
+<p>Ogni linea unisce i punti in cui il Sole ha percorso 1/12, 2/12… del suo arco di giorno. D'estate l'arco è lungo (16 ore a Praga) e sta vicino al centro; d'inverno è corto (meno di 8 ore) e sta sul bordo. Le linee devono quindi piegarsi per tagliare in 12 sia gli archi lunghi sia quelli corti: ecco perché sono curve e gli spicchi non sono uguali.</p>
+<figure><img src="guida/ore_ineguali.svg" width="520"><figcaption>Lo stesso spicchio, la 6ª ora, dura 81 minuti al solstizio d'estate (sul cerchio interno) e 39 al solstizio d'inverno (sul bordo).</figcaption></figure>
+<p>L'anello romano e quello boemo invece sono divisi in parti uguali (15° per ora), perché misurano il tempo, non il cielo.</p>
+
+
+<h2 id="meccanismo">5. Gli ingranaggi: c'è tutto per farlo funzionare?</h2>
+<p>Sì. Il modello ha tutta la catena, dal motore alla palla della Luna. Ogni elemento mobile è mosso da un ingranaggio o da una guida, tranne l'anello boemo, che come detto si regola a mano.</p>
+<table>
+<tr><th>Da</th><th>A</th><th>Rapporto</th><th>Risultato</th></tr>
+<tr><td>Motore 28BYJ-48 (o manovella)</td><td>pignone 24 denti</td><td>giunto diretto</td><td>15,25 giri al giorno</td></tr>
+<tr><td>pignone 24</td><td>ruota 366 → lancetta del Sole</td><td>24/366</td><td>1 giro al giorno</td></tr>
+<tr><td>pignone 24</td><td>ruota 365 → anello zodiacale</td><td>24/365</td><td>1 giro ogni 23 h 56 min (giorno siderale)</td></tr>
+<tr><td>pignone 24</td><td>ruota 379 → lancetta della Luna</td><td>24/379</td><td>1 giro ogni 24 h 51 min circa</td></tr>
+<tr><td>pignone 24</td><td>4ª ruota 366 → asse centrale</td><td>24/366</td><td>gira col Sole</td></tr>
+<tr><td>conica centrale 16</td><td>conica della Luna 16 → albero quadro → palla</td><td>1:1</td><td>la palla gira di quanto la Luna si stacca dal Sole</td></tr>
+<tr><td>scanalature dello zodiaco</td><td>carrelli del Sole e della Luna</td><td>guida</td><td>Sole e Luna restano sull'eclittica</td></tr>
+</table>
+<p>Le quattro ruote sono una dentro l'altra, su tubi concentrici. Un solo pignone le muove tutte: le sue quattro dentature hanno moduli appena diversi, così ruote da 365, 366 e 379 denti stanno tutte alla stessa distanza da lui. Il treno da 24 a 365, 366 e 379 è quello dell'orologio originale.</p>
+<h3>Quanto è preciso</h3>
+<ul>
+<li><b>Zodiaco</b>: 366/365 è quasi perfetto, l'errore è circa 0,24° all'anno.</li>
+<li><b>Luna</b>: il numero ideale di denti sarebbe 378,8. Con 379 il mese lunare viene di 29,15 giorni invece di 29,53, e la Luna resta indietro di circa 4,6° al mese. Come a Praga, ogni tanto va rimessa a posto girando la lancetta, che è calzata a frizione. Il pannello "Rispetto al cielo vero" del viewer mostra lo scarto mentre il tempo scorre.</li>
+<li><b>Sole</b>: la lancetta va a velocità costante, il Sole vero no (equazione del tempo, ±16 minuti). È il comportamento dell'originale.</li>
+<li><b>Fase lunare</b>: è l'unica parte costruita diversamente. A Praga una ruota da 57 denti dentro la palla avanza per gravità; a questa scala non si può stampare, quindi due coniche 1:1 fanno lo stesso lavoro, sempre in accordo con le posizioni di Sole e Luna.</li>
+</ul>
+<p>Verifiche fatte al calcolo: nessun pezzo urta un altro lungo un anno simulato né quando Sole e Luna si incrociano (margine minimo 0,6 mm); tutti i denti sono in presa con circa 0,1 mm di gioco; tutti gli STL sono chiusi. Il modello <b>non è ancora stato stampato</b>: la prova vera sarà la prima stampa.</p>
+<p><a class="btn" href="viewer.html?vista=Ingranaggi&nascondi=piastra,motore">Guarda gli ingranaggi</a>
+<a class="btn alt" href="viewer.html?vista=Di%20lato&esploso=70">Vista esplosa</a>
+<a class="btn alt" href="viewer.html?vista=Luna&vel=86400">Meccanismo della Luna</a></p>
+
+<h2 id="simili">6. Altri orologi simili</h2>
+<p>L'orloj di Praga (1410) è il più antico orologio astronomico ancora funzionante, ma ha molti parenti, quasi tutti con lo stesso quadrante ad astrolabio. Le foto vengono da Wikipedia / Wikimedia Commons e si vedono solo con internet.</p>
+<div class="cards">
+<a class="card" href="https://it.wikipedia.org/wiki/Orologio_astronomico_di_Praga"><div><b>Praga</b> · 1410<br>L'originale: astrolabio, calendario sotto, apostoli che sfilano ogni ora.</div></a>
+<a class="card" href="https://en.wikipedia.org/wiki/Olomouc_astronomical_clock"><div><b>Olomouc</b> (Cechia) · XV secolo<br>Il "fratello" moravo di Praga, ricostruito dopo la guerra in stile realista socialista.</div></a>
+<a class="card" href="https://it.wikipedia.org/wiki/Torre_dell'orologio_(Venezia)"><div><b>Venezia</b>, Torre dell'Orologio · fine XV secolo<br>Quadrante blu e oro con 24 ore, zodiaco e fasi lunari, in piazza San Marco.</div></a>
+<a class="card" href="https://it.wikipedia.org/wiki/Torre_dell'Orologio_(Padova)"><div><b>Padova</b>, Torre dell'Orologio · XV secolo<br>Nella patria dei Dondi, pionieri degli orologi astronomici. Curiosità: sul suo zodiaco manca la Bilancia.</div></a>
+<a class="card" href="https://it.wikipedia.org/wiki/Torrazzo_di_Cremona"><div><b>Cremona</b>, Torrazzo · 1583–1588<br>Orologio astronomico dei Divizioli sul campanile più alto d'Italia. (Foto: il quadrante di Padova.)</div></a>
+<a class="card" href="https://it.wikipedia.org/wiki/Orologio_planetario_Fanzago"><div><b>Clusone</b> (Bergamo) · 1583<br>Orologio planetario di Pietro Fanzago, ancora funzionante.</div></a>
+<a class="card" href="https://it.wikipedia.org/wiki/Torre_dell'Orologio_(Brescia)"><div><b>Brescia</b>, piazza della Loggia · XVI secolo<br>Quadrante astronomico con zodiaco e fasi lunari, sotto i due "macc de le ure".</div></a>
+<a class="card" href="https://it.wikipedia.org/wiki/Torre_dell'Orologio_(Mantova)"><div><b>Mantova</b>, piazza delle Erbe · XV secolo<br>Quadrante astronomico e astrologico di Bartolomeo Manfredi.</div></a>
+<a class="card" href="https://en.wikipedia.org/wiki/Strasbourg_astronomical_clock"><div><b>Strasburgo</b> · XIX secolo<br>Il terzo orologio della cattedrale, di Schwilgué: calendario perpetuo, calcolo della Pasqua, planetario.</div></a>
+<a class="card" href="https://en.wikipedia.org/wiki/Lund_astronomical_clock"><div><b>Lund</b> (Svezia) · XV secolo<br>Horologium mirabile Lundense: stesso quadrante ad astrolabio, restaurato nel 1923.</div></a>
+<a class="card" href="https://en.wikipedia.org/wiki/Zytglogge"><div><b>Berna</b>, Zytglogge · XVI secolo<br>Torre medievale con un quadrante astronomico ad astrolabio molto simile a quello di Praga.</div></a>
+<a class="card" href="https://en.wikipedia.org/wiki/Hampton_Court_astronomical_clock"><div><b>Hampton Court</b> (Inghilterra) · 1540<br>Fatto per Enrico VIII, con il Sole che gira intorno alla Terra.</div></a>
+<a class="card" href="https://en.wikipedia.org/wiki/Astrolabe"><div><b>L'astrolabio</b><br>L'antenato di tutti: lo stesso disegno, ma girato a mano. Se capisci l'astrolabio, capisci l'orloj.</div></a>
+<a class="card" href="https://it.wikipedia.org/wiki/Giovanni_Dondi_dell'Orologio"><div><b>Astrarium di Giovanni Dondi</b> · 1364<br>Il primo orologio planetario conosciuto, nato a Padova; ne esistono ricostruzioni funzionanti.</div></a>
+</div>
+
+<h2 id="stampa">7. Studiarlo e stamparlo</h2>
+<h3>Nel viewer</h3>
+<ul>
+<li><b>Tempo</b>: da tempo reale a un mese al secondo, oppure una data a scelta. Il meccanismo avanza solo con i rapporti degli ingranaggi, come il modello stampato.</li>
+<li><b>Lettura del quadrante</b>: ora romana, ora boema, ora ineguale, zona del cielo, segno, tempo siderale e fase lunare, ricavati dalla posizione dei pezzi.</li>
+<li><b>Rispetto al cielo vero</b>: quanto il meccanismo si è allontanato dal cielo reale.</li>
+<li><b>Esploso</b>: allontana i pezzi lungo l'asse e mostra come sono impilati.</li>
+<li><b>Sezione</b>: taglia il modello e mostra i tubi concentrici e le ruote.</li>
+<li><b>Clic su un pezzo</b>: apre la scheda (cosa fa, quanti denti ha, quale file stampare). Da lì puoi mostrare solo quel pezzo, vederlo <b>orientato sul piatto di stampa</b> con le misure, o scaricarne l'STL.</li>
+</ul>
+<h3>Per stampare</h3>
+<p>I file pronti sono in <code>stampa-3d/</code> (36 STL), già orientati per la stampa. Per trasformarli in istruzioni per la stampante serve lo <b>slicer</b> della tua stampante: OrcaSlicer, PrusaSlicer, Bambu Studio o Cura. È anche il miglior "analizzatore": mostra strati, supporti, tempi e grammi.</p>
+<p>ArtCraft non serve per questo. SolidCraft è un programma di modellazione (crea e modifica solidi, esporta STL) ma non produce il G-code per la stampante. Per vedere il meccanismo in movimento il viewer è più adatto, perché nessun programma generico conosce i rapporti degli ingranaggi.</p>
+<p class="note">Le ruote hanno denti molto piccoli (modulo circa 0,55 mm): servono un ugello da 0,25 mm o una stampante a resina. Il resto si stampa bene con un ugello normale da 0,4 mm. Istruzioni di montaggio e minuteria sono nel <code>README.md</code>.</p>
+
+<h2>Fonti</h2>
+<ul style="font-size:14px">
+<li><a href="https://en.wikipedia.org/wiki/Prague_astronomical_clock">Wikipedia – Prague astronomical clock</a></li>
+<li><a href="https://prague.eu/en/how-to-read-time">prague.eu – How to read time</a></li>
+<li><a href="https://orloj.eu/en/astro_cifernik.htm">orloj.eu – il quadrante astronomico</a> e il suo <a href="https://orloj.eu/en/orloj_simulator1.php">simulatore</a></li>
+<li><a href="https://livingprague.com/prague-attractions/how-to-tell-the-time-on-the-astronomical-clock/">Living Prague – How to tell the time</a></li>
+<li><a href="https://www.astronomy.com/science/the-secrets-and-scandal-of-the-prague-astronomical-clock/">Astronomy.com – The secrets and scandal of the Prague astronomical clock</a></li>
+<li><a href="https://www.astronomy.com/science/tour-europes-great-celestial-clocks/">Astronomy.com – Tour Europe's great celestial clocks</a></li>
+<li><a href="https://www.atlasobscura.com/lists/astronomical-clocks">Atlas Obscura – Astronomical clocks</a></li>
+<li><a href="https://en.wikipedia.org/wiki/Astronomical_clock">Wikipedia – Astronomical clock</a></li>
+</ul>
+</main></body></html>

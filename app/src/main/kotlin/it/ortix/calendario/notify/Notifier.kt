@@ -38,6 +38,7 @@ object Notifier {
     private val HORIZON: Duration = Duration.ofDays(7)
 
     fun createChannels(c: Context) {
+        if (Build.VERSION.SDK_INT < 26) return   // Android 7 non ha canali: suono e priorità stanno nella notifica
         c.getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, "Promemoria", NotificationManager.IMPORTANCE_HIGH).apply { description = "Eventi, attività e compleanni" })
     }
@@ -105,7 +106,9 @@ object Notifier {
         fun action(name: String) = PendingIntent.getBroadcast(c, 2, Intent(c, ReminderReceiver::class.java).setAction(name)
             .setData("ortix:$tag".toUri()).putExtra("tag", tag).putExtra("uid", o.event.uid).putExtra("key", o.key),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val b = Notification.Builder(c, CHANNEL)
+        @Suppress("DEPRECATION")
+        val b = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, CHANNEL)
+            else Notification.Builder(c).setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL))
             .setSmallIcon(R.drawable.ic_notify)
             .setColor(Text.color(o))
             .setContentTitle(Text.title(o))

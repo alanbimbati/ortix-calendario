@@ -7,6 +7,7 @@ import androidx.work.WorkManager
 import androidx.work.Configuration
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import it.ortix.calendario.cronologia.Componenti
 import it.ortix.calendario.data.Repo
 import it.ortix.calendario.notify.Notifier
 import java.util.concurrent.TimeUnit
@@ -18,6 +19,7 @@ class App : Application(), Configuration.Provider {
         super.onCreate()
         Notifier.createChannels(this)
         Repo.init(this)
+        Componenti.apply(this, Repo.settings.cronologia)
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "sincronizza", ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES).build(),
         )

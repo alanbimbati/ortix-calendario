@@ -1,4 +1,9 @@
 <resources>
     <string name="widget_agenda">I prossimi impegni</string>
     <string name="widget_month">Il mese con gli eventi</string>
+    <string name="cronologia_calendar">Calendario di Fomenko: 13 mesi e ricorrenze</string>
+    <string name="cronologia_events">13 mesi con i tuoi eventi</string>
+    <string name="cronologia_clock">Orologio di Praga</string>
+    <string name="cronologia_astro">Astrolabio</string>
+    <string name="cronologia_gleason">Mappa di Gleason</string>
 </resources>

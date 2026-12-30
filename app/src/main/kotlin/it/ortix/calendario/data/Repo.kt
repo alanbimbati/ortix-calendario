@@ -139,6 +139,7 @@ object Repo {
         rebuild()
         Notifier.update(context, snapshot.value)
         Widgets.update(context)
+        it.ortix.calendario.cronologia.Componenti.refresh(context)
     }
 
     /** Esegue una modifica: prima l'indice, poi la cartella. Restituisce quanto serve per annullare. */

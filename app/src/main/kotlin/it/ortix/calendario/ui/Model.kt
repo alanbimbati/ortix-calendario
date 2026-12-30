@@ -63,6 +63,9 @@ sealed interface Screen {
     data object Trash : Screen
     data object Conflicts : Screen
     data object Calendars : Screen
+    data object Cronologia : Screen
+    /** Una pagina di studio della sezione Cronologia, dentro l'APK. */
+    data class Pagine(val page: String, val title: String) : Screen
 }
 
 /** "Solo questo", "questo e i successivi", "tutti". */
@@ -77,12 +80,17 @@ class Model : ViewModel() {
     /** Cresce a ogni salto esplicito, così "Oggi" riporta in vista anche se la data è già quella. */
     var jumps by mutableIntStateOf(0); private set
     val stack = mutableStateListOf<Screen>()
+    /** La sezione Cronologia al posto del calendario: la pagina aperta e il giorno scelto (null: oggi). */
+    var section by mutableStateOf(false)
+    var sectionTab by mutableIntStateOf(0)
+    var sectionView by mutableIntStateOf(0)
+    var sectionDay by mutableStateOf<LocalDate?>(null)
     val snack = SnackbarHostState()
     var ask by mutableStateOf<ScopeAsk?>(null)
     var slot by mutableStateOf<Slot?>(null)
     var selected by mutableStateOf<String?>(null)
 
-    fun show(m: ViewMode, d: LocalDate = date) { mode = m; settings.view = m.name; slot = null; selected = null; go(d) }
+    fun show(m: ViewMode, d: LocalDate = date) { section = false; mode = m; settings.view = m.name; slot = null; selected = null; go(d) }
     fun go(d: LocalDate) { date = d; jumps++ }
     fun open(s: Screen) { stack += s }
     fun back() { stack.removeLastOrNull() }

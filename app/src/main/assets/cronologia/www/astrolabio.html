@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="mobile.css"><link data-app><title>Astrolabio – studio 3D</title>
+<style>
+html,body{margin:0;height:100%;background:#e9e4da;font:13px system-ui,sans-serif;overflow:hidden;color:#222}
+.box{position:fixed;background:#fffe;padding:10px 13px;border-radius:8px;box-shadow:0 2px 8px #0002;max-height:calc(100vh - 44px);overflow:auto}
+#lez{top:10px;left:10px;width:330px}
+#ctl{top:10px;right:10px;width:290px}
+h3{margin:10px 0 4px;font-size:12px;color:#6b5414;text-transform:uppercase;letter-spacing:.05em}
+h3:first-child{margin-top:0}
+h2{margin:2px 0 6px;font-size:17px;font-family:Georgia,serif}
+button,select{margin:2px 1px;padding:3px 8px;cursor:pointer;border:1px solid #bbb;border-radius:5px;background:#f6f6f6;font:inherit}
+button.on{background:#d4af37;border-color:#a8892a}
+button.go{background:#d4af37;border-color:#a8892a;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+label{display:block;margin:2px 0;cursor:pointer}
+input[type=range]{width:100%}
+.lett{font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap}
+.lett b{color:#6b5414}
+#testo{font:14px/1.55 Georgia,serif}
+#testo p{margin:6px 0}
+.task{background:#fff8e0;border-left:4px solid #d4af37;padding:6px 9px;margin:8px 0;font:13px/1.5 system-ui,sans-serif}
+.ok{background:#e5f5e0;border-left-color:#4a9a3a}
+#steps{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}
+#steps button{padding:2px 7px;font-size:12px}
+#hint{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);color:#555;font-size:12px;background:#fffc;padding:3px 10px;border-radius:6px}
+a{color:#6b5414}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js"}}</script>
+</head><body>
+<div id="lez" class="box" data-tab="Lezioni">
+  <h3>Lezioni</h3>
+  <div id="steps"></div>
+  <h2 id="titolo"></h2>
+  <div id="testo"></div>
+  <div><button id="mostra">Mostrami come</button> <button id="avanti" class="go">Avanti →</button></div>
+</div>
+<div id="ctl" class="box" data-tab="Comandi">
+  <h3>Timpano (latitudine)</h3>
+  <select id="timpano"></select>
+  <h3>Tempo</h3>
+  <div><button id="modo">Segue l'ora vera</button> <button id="ora">Adesso</button></div>
+  <div id="vel">
+    <button data-v="0">ferma</button><button data-v="1">reale</button><button data-v="600">10 min/s</button><button data-v="3600">1 h/s</button>
+  </div>
+  <div style="margin-top:4px"><input type="datetime-local" id="quando" step="60"> <button id="vai">Imposta</button></div>
+  <h3>Vista</h3>
+  <div id="viste"></div>
+  <label><input type="checkbox" id="nomi" checked> nomi delle stelle</label>
+  <label>esploso <input type="range" id="esploso" min="0" max="100" value="0"></label>
+  <h3>Cosa indica</h3>
+  <div id="lettura" class="lett"></div>
+</div>
+<div id="hint">Trascina la rete, la regola o (dal retro) l'alidada per girarle · trascina lo sfondo per ruotare la vista · rotella: zoom</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './vendor/three/examples/jsm/loaders/GLTFLoader.js';
+import { OrbitControls } from './vendor/three/examples/jsm/controls/OrbitControls.js';
+
+const P = await (await fetch('astrolabio.json')).json();
+const R = Math.PI / 180, mod = (a, b) => ((a % b) + b) % b, s180 = a => mod(a + 180, 360) - 180;
+const $ = id => document.getElementById(id);
+
+// ---------- astronomy ----------
+const days = d => (d - Date.UTC(2000, 0, 1, 12)) / 864e5;
+function sunLon(d) {
+  const n = days(d), L = 280.460 + 0.9856474 * n, g = (357.528 + 0.9856003 * n) * R;
+  return mod(L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g), 360);
+}
+const lst = (d, lon) => mod(280.46061837 + 360.98564736629 * days(d) + lon, 360);
+function raDec(lam) {
+  const l = lam * R, e = P.EPS * R;
+  return [mod(Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)) / R, 360), Math.asin(Math.sin(e) * Math.sin(l)) / R];
+}
+function altAz(H, dec, phi) {
+  const h = H * R, d = dec * R, f = phi * R;
+  const alt = Math.asin(Math.sin(f) * Math.sin(d) + Math.cos(f) * Math.cos(d) * Math.cos(h));
+  const az = Math.atan2(Math.sin(h), Math.cos(h) * Math.sin(f) - Math.tan(d) * Math.cos(f));   // from south, west positive
+  return [alt / R, mod(az / R + 180, 360)];                                                   // azimuth from north
+}
+const proj = dec => P.R_EQ * Math.tan((45 - dec / 2) * R);
+const polar = (r, th) => [r * Math.sin(th * R), r * Math.cos(th * R)];
+// equation of time (minutes, apparent minus mean), good to about a minute
+function eot(d) {
+  const y0 = Date.UTC(new Date(d).getUTCFullYear(), 0, 0), N = (d - y0) / 864e5, B = 2 * Math.PI * (N - 81) / 364;
+  return 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
+}
+const hm = h => { const m = Math.round(mod(h, 24) * 60) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+const TZ = 'Europe/Rome';
+const civilOffset = d => {   // hours ahead of UTC for Rome/Prague at that instant (1 or 2)
+  const s = new Date(d).toLocaleString('en-US', { timeZone: TZ, hour12: false, hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+  const [md, t] = s.split(', '), [mo, da, yr] = md.split('/'), [hh, mi] = t.split(':');
+  return Math.round((Date.UTC(+yr, mo - 1, +da, +hh % 24, +mi) - d) / 36e5);
+};
+// apparent solar time at the plate's longitude -> the time a wall clock shows
+function clockFromSolar(hSolar, d, lon) {
+  return hSolar - eot(d) / 60 + (15 - lon) / 15 + (civilOffset(d) - 1);
+}
+
+// ---------- scene ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio); renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xe9e4da);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7f70, 1.5));
+const key = new THREE.DirectionalLight(0xffffff, 2.0); key.position.set(-120, 200, 300); scene.add(key);
+const back = new THREE.DirectionalLight(0xffffff, 1.6); back.position.set(100, 150, -300); scene.add(back);
+const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 1, 5000);
+const ctl = new OrbitControls(cam, renderer.domElement); ctl.enableDamping = true;
+
+const meshes = {};
+const gltf = await new GLTFLoader().loadAsync('astrolabio.glb');
+gltf.scene.traverse(o => {
+  if (!o.isMesh) return;
+  o.geometry.computeVertexNormals();
+  const dark = /_nero$/.test(o.name), ivory = /^timpano.*_ottone$/.test(o.name);
+  const m = new THREE.MeshStandardMaterial({ metalness: dark ? 0.1 : ivory ? 0.05 : 0.6, roughness: dark ? 0.7 : ivory ? 0.6 : 0.38, side: THREE.DoubleSide, flatShading: true });
+  const c = o.geometry.attributes.color;
+  if (c) m.color.setRGB(c.getX(0), c.getY(0), c.getZ(0), THREE.SRGBColorSpace);
+  o.material = m; meshes[o.name] = o;
+});
+Object.values(meshes).forEach(o => { o.removeFromParent(); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); });
+const grp = () => { const g = new THREE.Group(); scene.add(g); return g; };
+const add = (g, ...names) => names.forEach(n => g.add(meshes[n]));
+const mater = grp(); add(mater, 'madre_ottone', 'madre_nero');
+const plates = {};
+for (const k of Object.keys(P.PLATES)) { plates[k] = grp(); add(plates[k], `timpano_${k}_ottone`, `timpano_${k}_nero`); }
+const rete = grp(); add(rete, 'rete_ottone', 'rete_nero');
+const rule = grp(); add(rule, 'regola_ottone', 'regola_nero');
+const alid = grp(); add(alid, 'alidada_ottone', 'alidada_nero');
+const pin = grp(); add(pin, 'perno', 'cuneo');
+
+// the Sun's place on the ecliptic (only in the viewer: on the real astrolabe you find it from the date on the back)
+const sunDot = new THREE.Mesh(new THREE.SphereGeometry(1.6, 20, 12), new THREE.MeshStandardMaterial({ color: 0xffc400, emissive: 0xaa6600, metalness: 0.3, roughness: 0.4 }));
+rete.add(sunDot);
+function label(text, color = '#3a2a08') {
+  const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 256; c.height = 64;
+  x.font = '600 30px system-ui'; x.fillStyle = 'rgba(255,250,235,.82)';
+  const w = x.measureText(text).width + 16; x.fillRect(0, 12, w, 40); x.fillStyle = color; x.fillText(text, 8, 42);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+  s.scale.set(16, 4, 1); s.center.set(0, 0.5); s.renderOrder = 5; return s;
+}
+const starLabels = P.STARS.map(st => { const s = label(st.nome); s.position.set(st.xy[0] + 1.4, st.xy[1], P.Z_RETE[1] + 1); rete.add(s); return s; });
+const sunLabel = label('Sole', '#8a5a00'); rete.add(sunLabel);
+// sun ray for the alidade lesson: in the back view the astrolabe hangs, x horizontal and y up
+const rayBeam = new THREE.Mesh(new THREE.BoxGeometry(230, 0.5, 0.5), new THREE.MeshBasicMaterial({ color: 0xffb000, transparent: true, opacity: 0.55 }));
+const raySun = new THREE.Mesh(new THREE.SphereGeometry(6, 24, 12), new THREE.MeshBasicMaterial({ color: 0xffc400 }));
+const rayG = new THREE.Group(); rayG.add(rayBeam, raySun); raySun.position.x = 125; rayG.position.z = P.Z_ALID[0] - 14; rayG.visible = false; scene.add(rayG);
+
+// ---------- state ----------
+const S = { plate: 'praga', theta: 0, rho: 0, beta: 0, date: new Date(), auto: true, speed: 1, explode: 0 };
+const plateInfo = () => P.PLATES[S.plate];
+function sunNow() {
+  const lam = sunLon(S.date), [ra, dec] = raDec(lam);
+  const H = s180(S.theta - ra), [alt, az] = altAz(H, dec, plateInfo().lat);
+  return { lam, ra, dec, H, alt, az, xy: polar(proj(dec), -ra) };
+}
+const starNow = st => { const H = s180(S.theta - st.ra), [alt, az] = altAz(H, st.dec, plateInfo().lat); return { ...st, H, alt, az }; };
+const alidAlt = () => 90 - Math.abs(mod(S.beta, 180) - 90);
+const SIGNS = ['Ariete', 'Toro', 'Gemelli', 'Cancro', 'Leone', 'Vergine', 'Bilancia', 'Scorpione', 'Sagittario', 'Capricorno', 'Acquario', 'Pesci'];
+const signOf = lam => `${SIGNS[Math.floor(mod(lam, 360) / 30)]} ${Math.floor(mod(lam, 30))}°`;
+const backAngle = lam => mod(270 + lam, 360);
+// the two ends of the alidade on the back scales (angles clockwise from the top, seen from behind)
+const alidEnds = () => [mod(90 + S.beta, 360), mod(270 + S.beta, 360)];
+function dateAtBack(a) {
+  let best = null, bd = 1e9;
+  for (let i = 0; i < 365; i++) {
+    const d = new Date(Date.UTC(2026, 0, 1 + i, 12)), e = Math.abs(s180(backAngle(sunLon(d)) - a));
+    if (e < bd) { bd = e; best = d; }
+  }
+  return best;
+}
+const fmtDay = d => d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+
+function apply() {
+  for (const [k, g] of Object.entries(plates)) g.visible = k === S.plate;
+  rete.rotation.z = -S.theta * R;
+  rule.rotation.z = -S.rho * R;
+  alid.rotation.z = S.beta * R;
+  const sn = sunNow();
+  sunDot.position.set(sn.xy[0], sn.xy[1], P.Z_RETE[1] + 1.2);
+  sunLabel.position.set(sn.xy[0] + 2, sn.xy[1], P.Z_RETE[1] + 1.4);
+  const f = S.explode;
+  plates[S.plate].position.z = f * 14; rete.position.z = f * 30; rule.position.z = f * 46; alid.position.z = -f * 22; pin.position.z = f * 60;
+}
+
+// ---------- dragging ----------
+const rc = new THREE.Raycaster(); let drag = null;
+function pointerAngle(e, z, cw) {
+  rc.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1), cam);
+  const p = new THREE.Vector3();
+  if (!rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -z), p)) return null;
+  return cw ? Math.atan2(p.x, p.y) / R : Math.atan2(p.y, p.x) / R;
+}
+renderer.domElement.addEventListener('pointerdown', e => {
+  rc.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1), cam);
+  const targets = [...rule.children, ...rete.children.filter(o => o.isMesh && o !== sunDot), ...alid.children];
+  const blockers = [...mater.children, ...plates[S.plate].children];
+  const hit = rc.intersectObjects([...targets, ...blockers], false)[0];
+  if (!hit || !targets.includes(hit.object)) return;
+  const part = rule.children.includes(hit.object) ? 'rho' : alid.children.includes(hit.object) ? 'beta' : 'theta';
+  const z = part === 'beta' ? P.Z_ALID[0] + alid.position.z : part === 'rho' ? P.Z_RULE[1] + rule.position.z : P.Z_RETE[1] + rete.position.z;
+  drag = { part, z, last: pointerAngle(e, z, part !== 'beta') };
+  if (part === 'theta' && S.auto) setAuto(false);
+  ctl.enabled = false; renderer.domElement.setPointerCapture(e.pointerId);
+});
+renderer.domElement.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const a = pointerAngle(e, drag.z, drag.part !== 'beta');
+  if (a == null || drag.last == null) return;
+  S[drag.part] = mod(S[drag.part] + s180(a - drag.last), 360); drag.last = a;
+});
+addEventListener('pointerup', () => { drag = null; ctl.enabled = true; });
+
+// ---------- controls ----------
+for (const [k, v] of Object.entries(P.PLATES)) $('timpano').add(new Option(`${v.nome[0] + v.nome.slice(1).toLowerCase()} · ${v.lat.toFixed(1)}°`, k));
+$('timpano').onchange = e => { S.plate = e.target.value; if (S.auto) S.theta = lst(S.date, plateInfo().lon); };
+function setAuto(on) {
+  S.auto = on; $('modo').textContent = on ? "Segue l'ora vera" : 'A mano (rete libera)'; $('modo').classList.toggle('on', on);
+  if (on) S.theta = lst(S.date, plateInfo().lon);
+}
+$('modo').onclick = () => setAuto(!S.auto);
+const toLocalInput = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+function setDate(d) { S.date = d; $('quando').value = toLocalInput(d); if (S.auto) S.theta = lst(d, plateInfo().lon); }
+$('ora').onclick = () => { setDate(new Date()); setAuto(true); };
+$('vai').onclick = () => { const d = new Date($('quando').value); if (!isNaN(d)) setDate(d); };
+function setSpeed(v) { S.speed = v; document.querySelectorAll('#vel button').forEach(b => b.classList.toggle('on', +b.dataset.v === v)); }
+document.querySelectorAll('#vel button').forEach(b => b.onclick = () => setSpeed(+b.dataset.v));
+$('nomi').onchange = e => starLabels.forEach(s => s.visible = e.target.checked);
+$('esploso').oninput = e => S.explode = e.target.value / 100;
+const VISTE = {
+  Fronte: [[0, 8, 560], [0, 8, 0]], 'Tre quarti': [[-300, -210, 430], [0, 0, 0]],
+  Retro: [[0, 8, -560], [0, 8, 0]], 'Di lato': [[540, 0, 0], [0, 0, 0]],
+};
+let camAnim = null;
+function view(n) { const [p, t] = VISTE[n]; camAnim = { p: new THREE.Vector3(...p), t: new THREE.Vector3(...t) }; }
+for (const n of Object.keys(VISTE)) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => view(n); $('viste').appendChild(b); }
+cam.position.set(0, 8, 560); ctl.target.set(0, 8, 0);
+// In portrait keep the landscape horizontal field of view, so the whole dial fits a phone screen.
+function fitCam() { const a = innerWidth / innerHeight; cam.aspect = a; cam.fov = Math.max(30, 2 * Math.atan(Math.tan(Math.PI / 12) * 0.62 / a) * 180 / Math.PI); cam.updateProjectionMatrix(); }
+fitCam();
+addEventListener('resize', () => { fitCam(); renderer.setSize(innerWidth, innerHeight); });
+
+// ---------- readout ----------
+function reading() {
+  const pl = plateInfo(), sn = sunNow();
+  const solar = 12 + sn.H / 15, clock = clockFromSolar(solar, S.date, pl.lon);
+  const ruleH = 12 + S.rho / 15;
+  const vis = P.STARS.map(starNow).filter(s => s.alt > 0).sort((a, b) => b.alt - a.alt);
+  const [e1, e2] = alidEnds();
+  const dayAt = a => fmtDay(dateAtBack(a)), lamAt = a => signOf(a - 270);
+  const quando = S.auto ? new Date(S.date).toLocaleString('it-IT', { timeZone: TZ, dateStyle: 'medium', timeStyle: 'short' })
+                        : new Date(S.date).toLocaleDateString('it-IT', { timeZone: TZ, dateStyle: 'medium' }) + ', ora da trovare';
+  return `<b>${S.auto ? 'Data e ora' : 'Data'}</b>  ${quando}
+<b>Sole</b>  in ${signOf(sn.lam)}, declinazione ${sn.dec.toFixed(1)}°
+      alto ${sn.alt.toFixed(1)}°, azimut ${sn.az.toFixed(0)}° ${sn.alt > 0 ? '(sopra l\'orizzonte)' : sn.alt > -18 ? '(crepuscolo)' : '(notte)'}
+<b>Con la rete così</b>  ora solare ${hm(solar)}, ora dell'orologio ${hm(clock)}
+<b>Tempo siderale</b>  ${hm(S.theta / 15)}
+<b>La regola</b>  indica sul lembo ${hm(ruleH)}${Math.abs(s180(S.rho - sn.H)) < 1 ? ' (è sul Sole)' : ''}
+<b>L'alidada</b>  segna un'altezza di ${alidAlt().toFixed(1)}°
+      sul retro: ${dayAt(e1)} / ${dayAt(e2)}
+      zodiaco: ${lamAt(e1)} / ${lamAt(e2)}
+<b>Stelle sopra l'orizzonte</b>  ${vis.length}
+${vis.slice(0, 8).map(s => `  ${s.nome.padEnd(11)} ${s.alt.toFixed(0).padStart(3)}°  ${s.H < 0 ? 'sale (est)' : 'scende (ovest)'}`).join('\n')}`;
+}
+
+// ---------- lessons ----------
+let target = null;     // {theta, rho, beta} that "Mostrami" animates to
+const fixed = (iso) => new Date(iso);
+function scenarioSun(dIso, plate) {        // a true moment, from which the measured altitude is taken
+  const d = fixed(dIso), pl = P.PLATES[plate], [ra, dec] = raDec(sunLon(d));
+  const th = lst(d, pl.lon), [alt] = altAz(s180(th - ra), dec, pl.lat);
+  return { d, th, alt: Math.round(alt), ra, dec };
+}
+function thetaForAlt(ra, dec, alt, west, phi) {   // rete angle that puts a body on an almucantar
+  const f = phi * R, c = (Math.sin(alt * R) - Math.sin(f) * Math.sin(dec * R)) / (Math.cos(f) * Math.cos(dec * R));
+  const H = Math.acos(Math.max(-1, Math.min(1, c))) / R;
+  return mod(ra + (west ? H : -H), 360);
+}
+const near = (a, b, tol) => Math.abs(s180(a - b)) < tol;
+const sc = {};
+const LESSONS = [
+  { t: "Le parti dell'astrolabio", steps: [{
+    text: `<p>L'astrolabio è un <b>modello del cielo da tenere in mano</b>: serve a sapere l'ora, l'alba e il tramonto, dove sono le stelle, e a misurare altezze.</p>
+<p><b>Madre</b>: il corpo con il bordo rialzato (il <i>lembo</i>), che porta la scala delle 24 ore e dei 360 gradi. In alto c'è il <i>trono</i> con l'anello per appenderlo.</p>
+<p><b>Timpano</b>: il disco color avorio. È il cielo <i>fisso</i> visto da una città: orizzonte (linea spessa), cerchi di altezza (almucantarat), linee dell'azimut, crepuscolo (tratteggio), ore ineguali sotto l'orizzonte. Serve un timpano per ogni latitudine: ne hai tre.</p>
+<p><b>Rete</b>: il ricamo in ottone che gira sopra. Porta l'eclittica con lo zodiaco e una punta per ogni stella. È il cielo che <i>si muove</i>.</p>
+<p><b>Regola</b>: l'asta davanti, per leggere le ore sul lembo. <b>Alidada</b>: l'asta dietro con due mire forate, per misurare l'altezza del Sole o di una stella.</p>`,
+    setup() { setAuto(true); setDate(new Date()); setSpeed(1); view('Tre quarti'); }, check: () => true }] },
+  { t: 'Il cielo di adesso', steps: [{
+    text: `<p>Ora la rete è girata come il cielo vero in questo momento. Tutto ciò che sta <b>dentro la linea spessa dell'orizzonte</b> è sopra la tua testa. Il resto è sotto.</p>
+<p>Il punto dorato è il Sole, sull'eclittica, nel segno di questi giorni. In alto, sopra il centro, c'è lo <b>zenit</b> (la crocetta): il punto sopra la tua testa. Il centro del disco è la Stella Polare.</p>`,
+    task: 'Metti la velocità a <b>1 h/s</b> e guarda la rete girare: le stelle sorgono a sinistra (ORIENS, est), salgono verso il meridiano e tramontano a destra (OCCIDENS). Quando il Sole esce dall\'orizzonte in basso è notte.',
+    setup() { setAuto(true); setDate(new Date()); view('Fronte'); }, check: () => S.speed >= 3600 }] },
+  { t: 'Dalla data al Sole (retro)', steps: [{
+    text: `<p>Per prima cosa bisogna sapere <b>dov'è il Sole sull'eclittica</b>. Il retro della madre ha un calendario: ogni tacca è un giorno. Accanto c'è lo zodiaco.</p>`,
+    task: "Gira l'<b>alidada</b> (trascinala) finché una delle sue estremità passa sul <b>10 maggio</b> del calendario. Il pannello «Cosa indica» ti dice dove sei.",
+    setup() { setAuto(false); setSpeed(0); setDate(fixed('2026-05-10T08:00:00+02:00')); S.beta = 20; view('Retro');
+      target = { beta: mod(backAngle(sunLon(S.date)) - 90, 180) }; },
+    check: () => alidEnds().some(a => near(a, backAngle(sunLon(S.date)), 0.6)),
+    done: () => `Sull'anello dello zodiaco, alla stessa altezza, leggi <b>${signOf(sunLon(S.date))}</b>: il 10 maggio il Sole è lì. Sulla rete trovi lo stesso punto sull'eclittica (il punto dorato).` }] },
+  { t: "Misurare l'altezza del Sole", steps: [{
+    text: `<p>L'astrolabio si appende per l'anello e resta verticale. Si punta l'alidada verso il Sole finché <b>la luce che entra dal foro della prima mira cade sul foro della seconda</b>. Mai guardare il Sole attraverso le mire: si guarda la macchiolina di luce.</p>`,
+    task: "Il raggio giallo è il Sole del mattino. Gira l'alidada finché è <b>parallela al raggio</b>, poi leggi l'altezza sulla scala dei gradi del bordo.",
+    setup() { setAuto(false); setSpeed(0); view('Retro'); sc.m = scenarioSun('2026-05-10T08:40:00+02:00', S.plate);
+      rayG.visible = true; rayG.rotation.z = sc.m.alt * R; S.beta = 0; target = { beta: sc.m.alt }; },
+    check: () => Math.abs(alidAlt() - sc.m.alt) < 0.7,
+    done: () => `L'alidada segna <b>${sc.m.alt}°</b>: è l'altezza del Sole. Ce la ricordiamo per la prossima lezione.`,
+    leave() { rayG.visible = false; } }] },
+  { t: 'Che ora è? (col Sole)', steps: [
+    { text: `<p>Il 10 maggio, di mattina, a ${P.PLATES.praga.nome[0] + P.PLATES.praga.nome.slice(1).toLowerCase()}, hai misurato il Sole a <b>${'{alt}'}°</b>. Ora l'astrolabio ti dice l'ora.</p>`,
+      task: "Gira la <b>rete</b> finché il punto dorato del Sole sta sul cerchio di quell'altezza, <b>dal lato sinistro</b> (est), perché è mattina. I cerchi sono ogni 10°: stima tra le righe.",
+      setup() { S.plate = 'praga'; $('timpano').value = 'praga'; sc.m = scenarioSun('2026-05-10T08:40:00+02:00', 'praga');
+        setAuto(false); setSpeed(0); setDate(sc.m.d); S.theta = mod(sc.m.th + 70, 360); view('Fronte');
+        target = { theta: thetaForAlt(sc.m.ra, sc.m.dec, sc.m.alt, false, plateInfo().lat) }; },
+      check: () => { const s = sunNow(); return Math.abs(s.alt - sc.m.alt) < 1 && s.H < 0; } },
+    { text: '<p>Il cielo ora è girato come era nel momento della misura.</p>',
+      task: 'Porta la <b>regola</b> sopra il Sole e leggi l\'ora dove la punta incontra il lembo (XII in alto = mezzogiorno).',
+      setup() { target = { rho: mod(sunNow().H, 360) }; },
+      check: () => near(S.rho, sunNow().H, 1.2),
+      done: () => { const sol = 12 + S.rho / 15, clk = clockFromSolar(sol, S.date, plateInfo().lon);
+        return `La regola indica <b>${hm(sol)}</b>: è l'ora solare vera, quella delle meridiane. Per l'orologio da polso correggi per la longitudine (Praga è a 14,4° E, il fuso è a 15°), per l'equazione del tempo (${eot(S.date).toFixed(0)} min a maggio) e per l'ora legale: <b>${hm(clk)}</b>. La misura era stata fatta alle 08:40.`; } }] },
+  { t: 'Alba, tramonto, durata del giorno', steps: [
+    { text: '<p>Si fa senza misurare niente: basta portare il Sole sull\'orizzonte.</p>',
+      task: 'È il <b>21 giugno</b>. Gira la rete finché il Sole tocca la <b>linea spessa dell\'orizzonte a sinistra</b> (ORIENS): sta sorgendo.',
+      setup() { setAuto(false); setSpeed(0); setDate(fixed('2026-06-21T12:00:00+02:00')); view('Fronte');
+        const s = sunNow(); target = { theta: thetaForAlt(s.ra, s.dec, 0, false, plateInfo().lat) }; },
+      check: () => { const s = sunNow(); return Math.abs(s.alt) < 0.6 && s.H < 0; },
+      done: () => { sc.rise = 12 + sunNow().H / 15; return `Il Sole sorge alle <b>${hm(sc.rise)}</b> di ora solare (${hm(clockFromSolar(sc.rise, S.date, plateInfo().lon))} sull'orologio). Gli almanacchi danno qualche minuto prima: l'aria piega la luce e il Sole si vede già quando è ancora appena sotto l'orizzonte.`; } },
+    { text: '<p>Ora il tramonto.</p>', task: 'Porta il Sole sull\'orizzonte a <b>destra</b> (OCCIDENS).',
+      setup() { const s = sunNow(); target = { theta: thetaForAlt(s.ra, s.dec, 0, true, plateInfo().lat) }; },
+      check: () => { const s = sunNow(); return Math.abs(s.alt) < 0.6 && s.H > 0; },
+      done: () => { const set = 12 + sunNow().H / 15; return `Tramonta alle <b>${hm(set)}</b> di ora solare (${hm(clockFromSolar(set, S.date, plateInfo().lon))} sull'orologio). Il giorno dura <b>${hm(set - sc.rise)}</b>. Prova con il 21 dicembre (campo data a destra): il Sole sta sul cerchio esterno e il giorno si accorcia a meno di 8 ore.`; } }] },
+  { t: 'Il Sole a mezzogiorno', steps: [{
+    text: '<p>A mezzogiorno vero il Sole passa sul <b>meridiano</b>, la linea verticale sopra il centro: è il momento in cui è più alto.</p>',
+    task: 'Il 21 dicembre: gira la rete finché il Sole è sulla linea verticale, nella parte alta, e leggi su quale cerchio di altezza sta.',
+    setup() { setAuto(false); setSpeed(0); setDate(fixed('2026-12-21T12:00:00+01:00')); view('Fronte'); target = { theta: sunNow().ra }; },
+    check: () => Math.abs(sunNow().H) < 0.8,
+    done: () => `Il Sole è alto <b>${sunNow().alt.toFixed(0)}°</b>. Vale sempre: altezza a mezzogiorno = 90° − latitudine + declinazione = 90° − ${plateInfo().lat.toFixed(1).replace('.', ',')}° − ${(-sunNow().dec).toFixed(1).replace('.', ',')}°. Il 21 giugno, con la declinazione a +23,4°, sarebbero ${(90 - plateInfo().lat + 23.44).toFixed(0)}°.` }] },
+  { t: 'Di notte, con una stella', steps: [
+    { text: '<p>Di notte il Sole non c\'è, ma ci sono le stelle sulla rete. Il 7 dicembre sera hai misurato <b>Vega</b> con l\'alidada.</p>',
+      task: 'Vega è alta <b>{valt}°</b> verso <b>ovest</b>. Gira la rete finché la punta di Vega sta su quel cerchio, sul lato destro.',
+      setup() { S.plate = 'praga'; $('timpano').value = 'praga'; setAuto(false); setSpeed(0);
+        const d = fixed('2026-12-07T21:30:00+01:00'), st = P.STARS.find(s => s.nome === 'Vega'), th = lst(d, plateInfo().lon);
+        const [alt] = altAz(s180(th - st.ra), st.dec, plateInfo().lat);
+        sc.v = { d, alt: Math.round(alt), st }; setDate(d); S.theta = mod(th - 90, 360); view('Fronte');
+        target = { theta: thetaForAlt(st.ra, st.dec, sc.v.alt, true, plateInfo().lat) }; },
+      check: () => { const s = starNow(sc.v.st); return Math.abs(s.alt - sc.v.alt) < 1 && s.H > 0; } },
+    { text: '<p>Il cielo ora è girato come quella sera. L\'ora però la dà sempre il Sole, anche se è sotto l\'orizzonte.</p>',
+      task: 'Porta la <b>regola</b> sul punto dorato del Sole (in basso, nella parte notturna) e leggi l\'ora sul lembo.',
+      setup() { target = { rho: mod(sunNow().H, 360) }; },
+      check: () => near(S.rho, sunNow().H, 1.2),
+      done: () => { const sol = 12 + S.rho / 15; return `Ora solare <b>${hm(sol)}</b>, cioè <b>${hm(clockFromSolar(sol, S.date, plateInfo().lon))}</b> sull'orologio. La misura era delle 21:30.`; } }] },
+  { t: 'Un timpano per ogni città', steps: [{
+    text: '<p>La rete è uguale dappertutto: il cielo è lo stesso. Cambia invece il <b>timpano</b>, perché l\'orizzonte e lo zenit dipendono dalla latitudine. Per questo gli astrolabi avevano più timpani, uno per città.</p>',
+    task: 'Cambia timpano da <b>Praga</b> a <b>Roma</b> (menu a destra). Più si va a sud, più lo zenit si allontana dal centro e più l\'orizzonte si allarga: da Roma si vedono stelle del sud che da Praga restano sotto l\'orizzonte.',
+    setup() { setAuto(true); setDate(new Date()); view('Fronte'); }, check: () => S.plate === 'roma' }] },
+];
+let L = 0, st = 0, solved = false;
+function fill(s) { return s.replace('{alt}', sc.m?.alt ?? '').replace('{valt}', sc.v?.alt ?? ''); }
+function showLesson(l, s = 0) {
+  LESSONS[L]?.steps[st]?.leave?.();
+  L = l; st = s; solved = false; target = null; rayG.visible = false;
+  const step = LESSONS[L].steps[st];
+  step.setup?.();
+  $('titolo').textContent = `${L + 1}. ${LESSONS[L].t}` + (LESSONS[L].steps.length > 1 ? ` (${st + 1}/${LESSONS[L].steps.length})` : '');
+  $('testo').innerHTML = fill(step.text) + (step.task ? `<div class="task" id="task">${fill(step.task)}</div>` : '');
+  $('mostra').disabled = !target;
+  document.querySelectorAll('#steps button').forEach((b, i) => b.classList.toggle('on', i === L));
+}
+LESSONS.forEach((l, i) => { const b = document.createElement('button'); b.textContent = i + 1; b.title = l.t; b.onclick = () => showLesson(i); $('steps').appendChild(b); });
+$('avanti').onclick = () => {
+  if (st + 1 < LESSONS[L].steps.length) showLesson(L, st + 1);
+  else if (L + 1 < LESSONS.length) showLesson(L + 1);
+};
+let anim = null;
+$('mostra').onclick = () => { if (target) anim = { from: { theta: S.theta, rho: S.rho, beta: S.beta }, to: target, t0: performance.now() }; };
+function checkLesson() {
+  const step = LESSONS[L].steps[st];
+  if (solved || !step.check) return;
+  if (step.check()) {
+    solved = true;
+    const t = $('task');
+    if (t) { t.classList.add('ok'); if (step.done) t.innerHTML += `<p style="margin:6px 0 0">✓ ${step.done()}</p>`; else t.innerHTML += ' ✓'; }
+  }
+}
+
+// ---------- loop ----------
+let last = performance.now(), lastUi = 0;
+renderer.setAnimationLoop(now => {
+  const dt = (now - last) / 1000; last = now;
+  if (S.speed) {
+    S.date = new Date(+S.date + dt * 1000 * S.speed);
+    if (S.auto) S.theta = lst(S.date, plateInfo().lon); else S.theta = mod(S.theta + dt * S.speed / 86164 * 360, 360);
+  }
+  if (anim) {
+    const k = Math.min(1, (now - anim.t0) / 1200), e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+    for (const [p, v] of Object.entries(anim.to)) S[p] = mod(anim.from[p] + s180(v - anim.from[p]) * e, 360);
+    if (k >= 1) anim = null;
+  }
+  if (camAnim) {
+    cam.position.lerp(camAnim.p, 0.12); ctl.target.lerp(camAnim.t, 0.12);
+    if (cam.position.distanceTo(camAnim.p) < 0.5) camAnim = null;
+  }
+  apply();
+  const fromFront = cam.position.z > ctl.target.z;     // labels draw on top of everything: hide them from behind
+  starLabels.forEach(l => l.visible = fromFront && $('nomi').checked);
+  sunLabel.visible = sunDot.visible = fromFront;
+  if (now - lastUi > 150) { lastUi = now; $('lettura').innerHTML = reading(); checkLesson(); }
+  ctl.update(); renderer.render(scene, cam);
+});
+setSpeed(1); setAuto(true);
+showLesson(+(new URLSearchParams(location.search).get('lezione') || 1) - 1);
+window.__astro = { cam, ctl, view, S, LESSONS, showLesson, sunNow, starNow, target: () => target, solved: () => solved, ready: true };
+</script><script src="mobile.js"></script>
+</body></html>

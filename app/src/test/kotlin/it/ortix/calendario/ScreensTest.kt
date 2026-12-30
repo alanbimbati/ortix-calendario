@@ -124,6 +124,7 @@ class ScreensTest {
         rule.runOnIdle { model.stack.clear(); model.open(it.ortix.calendario.ui.Screen.FileGuide) }; shot("scuro-google-file")
     }
 
+    private val radio = androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton)
     private fun back() { rule.onAllNodesWithContentDescription("Indietro").onLast().performClick(); rule.waitForIdle() }
     private fun settings() { rule.onNodeWithContentDescription("Menu").performClick(); rule.waitForIdle(); rule.onNode(hasText("Impostazioni") and hasClickAction() and isSelectable()).performClick(); rule.waitForIdle() }
 
@@ -133,10 +134,11 @@ class ScreensTest {
         val files = Repo.snapshot.value.events.associate { it.uid to it.state }
         val m = model
         settings()
-        rule.onNodeWithText("Avanzate").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Cronologia").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Sezione Cronologia").performClick(); rule.waitForIdle()
         rule.onNodeWithText("13 mesi da 28 giorni").performScrollTo().performClick()
         rule.onNodeWithText("Anni di Fomenko").performScrollTo().performClick()
-        waitText("(13 mesi, anni di Fomenko)"); shot("tredici-impostazioni"); back()
+        waitText("(13 mesi, anni di Fomenko)"); shot("tredici-impostazioni"); back(); back()
         // Il 1° Sol 2026 è il 18 giugno; il giorno dell'anno è il 31 dicembre.
         rule.runOnIdle { m.show(ViewMode.MONTH, LocalDate.of(2026, 6, 18)) }
         waitText("Sol 874"); rule.onAllNodesWithText("18/6").onFirst().assertExists(); shot("tredici-mese")
@@ -156,6 +158,48 @@ class ScreensTest {
         Repo.settings.thirteen = false; Repo.settings.fomenko = false
         rule.runOnIdle { m.show(ViewMode.YEAR, LocalDate.of(2026, 6, 18)) }
         waitText("2026"); rule.onAllNodesWithText("Sol").assertCountEquals(0)
+    }
+
+    @Test fun `la sezione Cronologia si accende, mostra il mese XIII e si spegne`() {
+        fill()
+        waitText("Pranzo con Anna")
+        rule.onNodeWithContentDescription("Menu").performClick(); rule.waitForIdle()
+        rule.onAllNodesWithText("Cronologia").assertCountEquals(0)
+        rule.onNode(hasText("Mese") and isSelectable()).performClick(); rule.waitForIdle()
+        rule.runOnIdle { model.open(it.ortix.calendario.ui.Screen.Cronologia) }; rule.waitForIdle()
+        shot("cronologia-impostazioni-spenta")
+        rule.onNodeWithText("Sezione Cronologia").performClick(); rule.waitForIdle(); shot("cronologia-impostazioni"); back()
+        rule.runOnIdle { model.section = true }; rule.waitForIdle(); shot("cronologia-oggi")
+        rule.onNodeWithText("13 mesi").performClick(); rule.waitForIdle()
+        rule.runOnIdle { model.sectionDay = LocalDate.of(2026, 12, 29) }
+        waitText("Mese XIII · 874"); rule.onAllNodesWithText("21 del mese XIII").onFirst().assertExists(); shot("cronologia-mese")
+        rule.onNode(hasText("Settimana") and radio).performClick(); rule.waitForIdle(); shot("cronologia-settimana")
+        rule.onNode(hasText("Agenda") and radio).performClick(); rule.waitForIdle(); shot("cronologia-agenda")
+        rule.runOnIdle { model.sectionView = 0; model.sectionDay = LocalDate.of(2027, 1, 6) }
+        waitText("Vigilia"); shot("cronologia-vigilia")
+        rule.onNodeWithText("Orologio").performClick(); waitText("L'astrolabio"); Thread.sleep(2500); shot("cronologia-orologio")
+        rule.runOnIdle { model.sectionTab = 0 }; rule.waitForIdle(); Thread.sleep(2500); shot("cronologia-oggi-orologio")
+        rule.onNodeWithText("Widget").performClick(); waitText("13 mesi con i tuoi eventi"); Thread.sleep(1500); shot("cronologia-widget")
+        val day = it.ortix.calendario.cronologia.Prove.day(today.year, today.monthValue, today.dayOfMonth)
+        for ((w, h) in listOf(640 to 640, 1000 to 500, 500 to 500)) for (mode in 0..2) File("build/schermate/widget-eventi-${w}x$h-$mode.png").outputStream().use { out ->
+            it.ortix.calendario.cronologia.Prove.events(rule.activity, w, h, 2f, mode, day).compress(Bitmap.CompressFormat.PNG, 90, out)
+        }
+        rule.runOnIdle { model.sectionTab = 0 }; rule.waitForIdle()
+        rule.runOnIdle { model.open(it.ortix.calendario.ui.Screen.Cronologia) }; rule.waitForIdle()
+        rule.onNodeWithText("Luogo").performScrollTo().performClick(); tap("Roma"); waitText("Roma"); shot("cronologia-impostazioni-luogo")
+        rule.onNodeWithText("Sezione Cronologia").performScrollTo().performClick(); rule.waitForIdle(); back()
+        rule.onNodeWithContentDescription("Cerca").assertExists(); shot("cronologia-spenta")
+        assertTrue(!Repo.settings.thirteen && !Repo.settings.fomenko)
+    }
+
+    @Test fun `chi aveva i 13 mesi ritrova la scelta e la sezione accesa`() {
+        val c = rule.activity
+        val p = c.getSharedPreferences("impostazioni", 0)
+        p.edit().clear().putBoolean("tredici", true).commit()
+        val s = it.ortix.calendario.data.Settings(c)
+        assertTrue(s.cronologia && s.thirteen && !s.fomenko)
+        p.edit().clear().commit()
+        assertTrue(!it.ortix.calendario.data.Settings(c).cronologia)
     }
 
     /** L'archivio calendari di Android, con un account finto. */

@@ -17,10 +17,10 @@ android {
 
     defaultConfig {
         applicationId = "it.ortix.calendario"
-        minSdk = 26
+        minSdk = 25
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.4.0"
+        versionCode = 8
+        versionName = "0.5.0"
     }
     signingConfigs {
         if (!signing.isEmpty) create("release") {
@@ -39,7 +39,8 @@ android {
             signingConfig = signingConfigs.findByName("release")
         }
     }
-    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    // java.time esiste da Android 8: su Android 7 lo porta la libreria di desugaring.
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17; isCoreLibraryDesugaringEnabled = true }
     buildFeatures { compose = true; buildConfig = true }
     // Blocco di metadati cifrato per Google Play: qui non serve.
     dependenciesInfo { includeInApk = false; includeInBundle = false }
@@ -50,6 +51,7 @@ android {
 
 dependencies {
     implementation(project(":core"))
+    coreLibraryDesugaring(libs.desugar)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.compose.icons)

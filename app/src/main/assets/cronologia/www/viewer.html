@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="mobile.css"><link data-app><title>Orloj di Praga – studio 3D</title>
+<style>
+html,body{margin:0;height:100%;background:#e9e4da;font:13px system-ui,sans-serif;overflow:hidden;color:#222}
+.box{position:fixed;background:#fffe;padding:9px 12px;border-radius:8px;box-shadow:0 2px 8px #0002;max-height:calc(100vh - 40px);overflow:auto}
+#ui{top:10px;left:10px;width:235px}
+#tempo{top:10px;right:10px;width:300px}
+#scheda{bottom:10px;left:50%;transform:translateX(-50%);width:min(620px,90vw);display:none}
+h3{margin:8px 0 4px;font-size:13px;color:#6b5414;text-transform:uppercase;letter-spacing:.04em}
+h3:first-child{margin-top:0}
+label{display:block;margin:2px 0;cursor:pointer}
+button{margin:2px 1px;padding:3px 7px;cursor:pointer;border:1px solid #bbb;border-radius:5px;background:#f6f6f6;font:inherit}
+button.on{background:#d4af37;border-color:#a8892a}
+input[type=range]{width:100%}
+#data{font:600 15px ui-monospace,monospace;margin:4px 0}
+.lett{font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap}
+.lett b{color:#6b5414}
+.warn{color:#a33}
+#scheda h2{margin:0 0 4px;font-size:16px}
+#scheda p{margin:4px 0}
+a{color:#6b5414}
+#hint{position:fixed;bottom:10px;right:10px;color:#666;font-size:12px}
+#stampa{display:none;position:fixed;top:10px;left:50%;transform:translateX(-50%);background:#fffe;padding:8px 14px;border-radius:8px;box-shadow:0 2px 8px #0002}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js"}}</script>
+</head><body>
+<div id="ui" class="box" data-tab="Mostra">
+  <h3>Mostra</h3>
+  <label><input type="checkbox" data-g="faccia,fermo" checked> Quadrante fisso</label>
+  <label><input type="checkbox" data-g="anello" checked> Anello boemo</label>
+  <label><input type="checkbox" data-g="zodiaco" checked> Anello zodiacale</label>
+  <label><input type="checkbox" data-g="lancetta_sole,cursore_sole,sole" checked> Sole</label>
+  <label><input type="checkbox" data-g="lancetta_luna,colonnina_luna,cursore_luna,forcella_luna,luna,albero,conica" checked> Luna e fasi</label>
+  <label><input type="checkbox" data-g="ruota,pignone" checked> Ingranaggi</label>
+  <label><input type="checkbox" data-g="piastra,colonnina#" checked> Piastra posteriore</label>
+  <label><input type="checkbox" data-g="motore,supporto,giunto" checked> Motore</label>
+  <label><input type="checkbox" data-g="piede" checked> Piedini</label>
+  <h3>Vista</h3>
+  <div id="viste"></div>
+  <h3>Esploso</h3>
+  <input type="range" id="esploso" min="0" max="100" value="0">
+  <h3>Sezione</h3>
+  <label><input type="checkbox" id="taglio"> taglia il modello</label>
+  <input type="range" id="taglioPos" min="-130" max="130" value="0">
+  <h3>Pezzi</h3>
+  <div>Clicca un pezzo per la sua scheda.</div>
+  <button id="tutto">Mostra tutto</button>
+  <h3>Guida</h3>
+  <a href="guida.html" target="_blank">Come si legge e come funziona →</a>
+</div>
+<div id="tempo" class="box" data-tab="Tempo">
+  <h3>Tempo del meccanismo</h3>
+  <div id="data">…</div>
+  <div><button id="play">⏸ Pausa</button> <button id="ora">Adesso</button></div>
+  <div id="vel">
+    <button data-v="1">reale</button><button data-v="60">1 min/s</button><button data-v="3600" class="on">1 h/s</button><br>
+    <button data-v="86400">1 g/s</button><button data-v="604800">1 sett/s</button><button data-v="2592000">1 mese/s</button>
+  </div>
+  <div style="margin-top:4px"><input type="datetime-local" id="quando" step="60"> <button id="vai">Imposta</button></div>
+  <label style="margin-top:4px"><input type="checkbox" id="riallinea" checked> riallinea l'anello boemo al tramonto</label>
+  <h3>Lettura del quadrante</h3>
+  <div id="lettura" class="lett"></div>
+  <h3>Rispetto al cielo vero</h3>
+  <div id="scarto" class="lett"></div>
+</div>
+<div id="scheda" class="box"></div>
+<div id="stampa"><b id="stampaNome"></b> · <span id="stampaDim"></span> · <button id="esciStampa">← torna al modello</button></div>
+<div id="hint">Trascina: ruota · rotella: zoom · tasto destro: sposta</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './vendor/three/examples/jsm/loaders/GLTFLoader.js';
+import { STLLoader } from './vendor/three/examples/jsm/loaders/STLLoader.js';
+import { OrbitControls } from './vendor/three/examples/jsm/controls/OrbitControls.js';
+
+const P = await (await fetch('orloj_parti.json')).json();
+const R = Math.PI / 180, mod = (a, b) => ((a % b) + b) % b, sgn180 = a => mod(a + 180, 360) - 180;
+const $ = id => document.getElementById(id);
+
+// ---------- sky (same low-precision formulas as build.py) ----------
+function sky(date) {
+  const d = (date - Date.UTC(2000, 0, 1, 12)) / 864e5;
+  const L = 280.460 + 0.9856474 * d, g = (357.528 + 0.9856003 * d) * R;
+  const lamS = mod(L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g), 360);
+  const lst = mod(280.46061837 + 360.98564736629 * d + P.LON, 360);
+  const Mm = (134.963 + 13.064993 * d) * R;
+  const lamM = mod(218.316 + 13.176396 * d + 6.289 * Math.sin(Mm), 360);
+  return { lamS, lamM, lst };
+}
+function raDec(lam) {
+  const l = lam * R, e = P.EPS * R;
+  return [mod(Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)) / R, 360), Math.asin(Math.sin(e) * Math.sin(l)) / R];
+}
+const eclLon = ra => mod(Math.atan2(Math.sin(ra * R), Math.cos(P.EPS * R) * Math.cos(ra * R)) / R, 360);
+// Sun hand on Central European Time like the original; the sky turns by the same offset
+function initialAngles(date) {
+  const s = sky(date), [aS, dS] = raDec(s.lamS), [aM] = raDec(s.lamM);
+  const ut = date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600;
+  const S0 = mod(15 * (ut + 1) - 180, 360), delta = sgn180(S0 - (s.lst - aS));
+  const H0 = Math.acos(-Math.tan(P.PHI * R) * Math.tan(dS * R)) / R;
+  return { S0, Z0: mod(s.lst + delta, 360), M0: mod(s.lst - aM + delta, 360), sunset: mod(H0 + delta, 360) };
+}
+const polar = (r, th) => [r * Math.sin(th * R), r * Math.cos(th * R)];   // clockwise from 12 o'clock
+function rayCircle(th, c, r) {
+  const d = polar(1, th), b = d[0] * c[0] + d[1] * c[1];
+  return b + Math.sqrt(b * b - (c[0] * c[0] + c[1] * c[1]) + r * r);
+}
+// from the setting on, only the gear ratios move it
+function state(t, a) {
+  const thS = a.S0 + 360 * t, thZ = a.Z0 + 360 * t * 366 / 365, thM = a.M0 + 360 * t * 366 / 379;
+  const c = polar(P.ECL_E, thZ + 90);
+  return { thS, thZ, thM, sSun: rayCircle(thS, c, P.ECL_R + P.SUN_GROOVE),
+           sBall: rayCircle(thM, c, P.ECL_R + P.MOON_GROOVE) - P.MOON_GROOVE,
+           D: thS - thM, phi: P.PIN_RATE * t };
+}
+
+// ---------- scene ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio); renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
+renderer.localClippingEnabled = true;
+document.body.appendChild(renderer.domElement);
+function lit(scene) {
+  scene.background = new THREE.Color(0xe9e4da);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7f70, 1.6));
+  const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(-150, 260, 400); scene.add(key);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.9); fill.position.set(250, -100, -300); scene.add(fill);
+  return scene;
+}
+const scene = lit(new THREE.Scene());
+const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 1, 5000);
+cam.position.set(-260, -60, 480);
+const ctl = new OrbitControls(cam, renderer.domElement); ctl.target.set(0, 0, -10); ctl.enableDamping = true;
+const cut = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
+
+const meshes = {}, all = [];
+const gltf = await new GLTFLoader().loadAsync('orloj_parti.glb');
+gltf.scene.traverse(o => {
+  if (!o.isMesh) return;
+  if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+  const shiny = /oro|sole|argento/.test(o.name);
+  const m = new THREE.MeshStandardMaterial({ metalness: shiny ? 0.55 : 0.05, roughness: shiny ? 0.35 : 0.65,
+    side: THREE.DoubleSide, flatShading: true });
+  const c = o.geometry.attributes.color;
+  if (c) m.color.setRGB(c.getX(0), c.getY(0), c.getZ(0), THREE.SRGBColorSpace);
+  o.material = m; meshes[o.name] = o; all.push(o);
+});
+for (const o of all) { o.removeFromParent(); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); }
+
+const grp = (parent = scene) => { const g = new THREE.Group(); parent.add(g); return g; };
+const put = (name, parent) => { const m = meshes[name]; if (!m) throw new Error('manca ' + name); parent.add(m); return m; };
+// spin about the y-parallel axis through (x, y, z): Moon ball, square shaft and bevel turn this way
+const pivotY = (parent, name, x, y, z) => { const g = grp(parent); g.position.set(x, y, z); put(name, g).position.set(-x, -y, -z); return g; };
+
+for (const n of Object.keys(meshes))
+  if (/^(faccia|fermo_anello|piastra|colonnina#|piede|supporto|motore)/.test(n)) put(n, scene);
+const ring = grp(); put('anello_boemo_nero', ring); put('anello_boemo_oro', ring);
+const wheels = Object.entries(P.WHEELS).map(([n, z]) => [put(n, scene), z]);
+const pinion = put('pignone_24', scene); pinion.position.set(P.PIN_XY[0], P.PIN_XY[1], 0);
+const coupler = put('giunto_motore', scene); coupler.position.set(P.PIN_XY[0], P.PIN_XY[1], 0);
+const sunHand = grp(); put('lancetta_sole', sunHand);
+const sunSlide = grp(sunHand); put('cursore_sole', sunSlide); put('sole', sunSlide);
+const zod = grp(); put('zodiaco_blu', zod); put('zodiaco_oro', zod);
+const bevelA = put('conica_centrale', scene);
+const moonHand = grp(); put('lancetta_luna', moonHand); put('colonnina_luna', moonHand);
+const moonSlide = grp(moonHand); put('cursore_luna', moonSlide); put('forcella_luna', moonSlide);
+const ballPivot = grp(moonSlide); ballPivot.position.z = P.Z_SHAFT;
+put('luna_argento', ballPivot).position.z = -P.Z_SHAFT; put('luna_nero', ballPivot).position.z = -P.Z_SHAFT;
+const shaft = pivotY(moonHand, 'albero_quadro', 0, 0, P.Z_SHAFT);
+const bevelB = pivotY(moonHand, 'conica_luna', 0, P.BEVEL_R, P.Z_SHAFT);
+
+function pose(t, a, ringAngle = a.sunset) {
+  const s = state(t, a);
+  ring.rotation.z = -ringAngle * R;
+  for (const [m, z] of wheels) m.rotation.z = mod(P.OFFSETS[z] - s.phi * P.T_PIN / z, 360) * R;
+  pinion.rotation.z = coupler.rotation.z = mod(90 + s.phi, 360) * R;
+  sunHand.rotation.z = bevelA.rotation.z = -mod(s.thS, 360) * R;
+  sunSlide.position.y = s.sSun;
+  zod.rotation.z = -mod(s.thZ, 360) * R;
+  moonHand.rotation.z = -mod(s.thM, 360) * R;
+  moonSlide.position.y = s.sBall;
+  ballPivot.rotation.y = mod(90 - s.D, 360) * R;
+  shaft.rotation.y = mod(-s.D, 360) * R;
+  bevelB.rotation.y = mod(11.25 - s.D, 360) * R;
+  return s;
+}
+
+// exploded view: every top-level piece slides along the axis in proportion to its depth
+const roots = scene.children.filter(o => o.isMesh || o.isGroup);
+pose(0, { S0: 0, Z0: 0, M0: 0, sunset: 0 });
+scene.updateMatrixWorld(true);
+for (const r of roots) {
+  const b = new THREE.Box3().setFromObject(r, true);
+  r.userData.z0 = r.position.z; r.userData.zc = (b.min.z + b.max.z) / 2;
+}
+function explode(f) { for (const r of roots) r.position.z = r.userData.z0 + f * 2.2 * (r.userData.zc + 4); }
+
+// ---------- part sheets ----------
+const INFO = [
+  ['faccia', 'Quadrante fisso', 'È il "timpano" dell\'astrolabio: il cielo di Praga proiettato. Blu = Sole sopra l\'orizzonte (giorno), rosso = Sole fino a 18° sotto (AVRORA al mattino, CREPVSCVLVM la sera), nero = notte (NOX). I tre cerchi d\'oro concentrici sono tropico del Cancro (interno), equatore e tropico del Capricorno (esterno). Le linee curve con i numeri neri 1–12 sono le ore ineguali. Intorno, i numeri romani I–XII due volte: l\'ora moderna.', 'faccia.stl (o in 4 colori: faccia_multicolore/)'],
+  ['fermo_anello', 'Fermo dell\'anello boemo', 'Tre ganci incollati alla flangia del quadrante: tengono l\'anello boemo lasciandolo ruotare a mano.', 'fermo_anello.stl (×3)'],
+  ['anello_boemo', 'Anello boemo (ore ceche antiche)', 'Le 24 ore contate dal tramonto, in cifre gotiche (Schwabacher): 7 = Λ, 4 = mezzo otto, 5 simile a ч. Il 24 va tenuto sul punto in cui il Sole tramonta (incrocio fra orizzonte e cerchio del Sole); sul modello lo giri a mano ogni una o due settimane.', 'anello_boemo.stl (o anello_boemo_multicolore/)'],
+  ['ruota_sole_366', 'Ruota del Sole · 366 denti', 'Pignone 24 → 366 = 1 giro al giorno solare. Il suo tubo esterno porta la lancetta d\'oro.', 'ruota_sole_366.stl'],
+  ['ruota_zodiaco_365', 'Ruota dello zodiaco · 365 denti', 'Pignone 24 → 365 = 366/365 giri al giorno: un giro ogni giorno siderale (23 h 56 min). Così lo zodiaco guadagna un giro all\'anno sul Sole.', 'ruota_zodiaco_365.stl'],
+  ['ruota_luna_379', 'Ruota della Luna · 379 denti', 'Pignone 24 → 379 = 366/379 giri al giorno, un giro ogni 24 h 51 min circa. Ne viene un mese lunare di 29,15 giorni (vero: 29,53). È l\'approssimazione dell\'originale: 379 è il numero intero di denti più vicino al valore ideale 378,8.', 'ruota_luna_379.stl'],
+  ['ruota_fasi_366', 'Ruota delle fasi · 366 denti', 'Gira come la ruota del Sole, ma porta l\'asse centrale che attraversa tutto e finisce nella conica centrale davanti: è il riferimento "Sole" per la fase lunare.', 'ruota_fasi_366.stl'],
+  ['pignone_24', 'Pignone · 24 denti', 'L\'unico pezzo motore: quattro dentature sovrapposte, una per ruota. Hanno moduli leggermente diversi, così le quattro ruote stanno tutte alla stessa distanza dal pignone. Fa 15,25 giri al giorno.', 'pignone_24.stl'],
+  ['piastra_posteriore', 'Piastra posteriore', 'Porta il perno centrale, la sede del pignone, le sedi dei dadi e i fori per il supporto del motore.', 'piastra_posteriore.stl'],
+  ['colonnina#', 'Colonnina', 'Distanzia la piastra dal quadrante. Vite M3×30 dal davanti, dado nella sede esagonale dietro.', 'colonnina.stl (×4)'],
+  ['lancetta_sole', 'Lancetta del Sole (mano d\'oro)', 'La punta a forma di mano: sui numeri romani dà l\'ora dell\'Europa centrale (in estate aggiungi 1 h), sull\'anello boemo l\'ora ceca antica.', 'lancetta_sole.stl'],
+  ['cursore_sole', 'Carrello del Sole', 'Una "U" rovesciata che scorre sulla lancetta. Il suo perno corre nella scanalatura dietro l\'anello zodiacale: per questo il Sole resta sempre sull\'eclittica, più vicino al centro d\'estate e più lontano d\'inverno.', 'cursore_sole.stl'],
+  ['sole', 'Disco del Sole', 'Dove sta il Sole: il colore sotto di lui dice se è giorno, aurora o notte; la linea curva più vicina dà l\'ora ineguale; l\'anello zodiacale sotto dà il segno.', 'sole.stl'],
+  ['zodiaco', 'Anello dello zodiaco', 'La "rete" dell\'astrolabio: l\'eclittica proiettata, quindi un cerchio eccentrico. I segni hanno spicchi diversi (da 20° a 44°) per effetto della proiezione. La stellina è il punto d\'Ariete: sui numeri romani segna il tempo siderale (XII in alto = 0 h).', 'zodiaco.stl (o zodiaco_multicolore/)'],
+  ['conica_centrale', 'Conica centrale · 16 denti', 'Sull\'asse della ruota delle fasi: gira con il Sole. Ingrana con la conica sulla lancetta della Luna.', 'conica_centrale.stl'],
+  ['conica_luna', 'Conica della Luna · 16 denti', 'Rapporto 1:1 con la conica centrale. Poiché la lancetta della Luna gira più lenta del Sole, questa conica rotola e fa girare l\'albero quadro di quanto la Luna si stacca dal Sole.', 'conica_luna.stl'],
+  ['albero_quadro', 'Albero quadro', 'Porta la rotazione dalla conica alla palla. È quadro perché il carrello della Luna ci scorre sopra quando la Luna cambia distanza dal centro.', 'albero_quadro.stl'],
+  ['lancetta_luna', 'Lancetta della Luna', 'Gira una volta ogni 24 h 51 min circa. Porta carrello, palla, albero quadro e conica.', 'lancetta_luna.stl'],
+  ['colonnina_luna', 'Supporto esterno dell\'albero', 'Sostiene l\'estremità esterna dell\'albero quadro.', 'colonnina_luna.stl'],
+  ['cursore_luna', 'Carrello della Luna', 'Scorre sulla lancetta; il suo perno corre nella scanalatura davanti all\'anello zodiacale, 8 mm dentro l\'eclittica: così Sole e Luna si incrociano senza toccarsi.', 'cursore_luna.stl'],
+  ['forcella_luna', 'Forcella della Luna', 'Tiene la palla sul carrello e la porta avanti e indietro lungo la lancetta.', 'forcella_luna.stl'],
+  ['luna', 'Palla della Luna', 'Metà argento, metà nera. Gira dell\'elongazione (distanza angolare Luna–Sole): tutta nera a luna nuova, tutta argento a luna piena.', 'luna_argento.stl + luna_nero.stl'],
+  ['giunto_motore', 'Giunto del motore', 'Collega l\'albero del 28BYJ-48 all\'albero a D del pignone. In alternativa c\'è la manovella.', 'giunto_motore.stl (o manovella.stl)'],
+  ['supporto_motore', 'Supporto del motore', 'Avvitato dietro la piastra con 2 viti M3×25.', 'supporto_motore.stl'],
+  ['motore', 'Motore 28BYJ-48 (da comprare)', 'Passo-passo da pochi euro con scheda ULN2003 e Arduino Nano (firmware nella cartella firmware/).', '—'],
+  ['piede', 'Piedino', 'Due piedini a incastro tengono l\'orologio in piedi sul tavolo.', 'piede_destro.stl / piede_sinistro.stl'],
+];
+const infoOf = name => INFO.find(([k]) => name.startsWith(k));
+const stlOf = name => {
+  const base = name.split('#')[0];
+  if (/^(faccia|anello_boemo|zodiaco)_/.test(base)) return base.replace(/_(nero|blu|rosso|oro)$/, '') + '.stl';
+  return /^motore/.test(base) ? null : base + '.stl';
+};
+let selected = null;
+function select(o) {
+  if (selected) selected.traverse?.(x => x.material?.emissive?.setHex(0));
+  selected = o;
+  if (!o) { $('scheda').style.display = 'none'; return; }
+  o.material.emissive.setHex(0x553300);
+  const [, title, text, file] = infoOf(o.name) || [, o.name, '', ''];
+  const stl = stlOf(o.name);
+  $('scheda').innerHTML = `<h2>${title}</h2><p>${text}</p><p><b>Da stampare:</b> ${file}</p>
+    <button id="isola">Mostra solo questo</button>
+    ${stl ? '<button id="vediStampa">Com\'è sul piatto di stampa</button> <a href="../stampa-3d/' + stl + '" download>scarica STL</a>' : ''}
+    <button id="chiudi">Chiudi</button>`;
+  $('scheda').style.display = 'block';
+  $('chiudi').onclick = () => select(null);
+  $('isola').onclick = () => { const key = (infoOf(o.name) || [o.name])[0]; all.forEach(m => m.visible = m.name.startsWith(key)); };
+  if (stl) $('vediStampa').onclick = () => showPrint(stl, title);
+}
+$('tutto').onclick = () => { all.forEach(m => m.visible = true); document.querySelectorAll('#ui input[data-g]').forEach(c => c.checked = true); };
+
+const ray = new THREE.Raycaster(); let down = null;
+renderer.domElement.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4 || printMode) return;
+  ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1), cam);
+  const hit = ray.intersectObjects(all.filter(o => o.visible), false)
+    .find(h => !$('taglio').checked || cut.distanceToPoint(h.point) >= 0);
+  select(hit ? hit.object : null);
+});
+
+// ---------- print preview: the actual STL on a 220 mm bed ----------
+const printScene = lit(new THREE.Scene());
+printScene.add(new THREE.GridHelper(220, 22, 0x888888, 0xbbbbbb).rotateX(Math.PI / 2));
+let printMode = false, printMesh = null, saved = null;
+async function showPrint(stl, title) {
+  const geo = await new STLLoader().loadAsync('../stampa-3d/' + stl);
+  geo.computeBoundingBox(); geo.computeVertexNormals();
+  const b = geo.boundingBox, size = b.getSize(new THREE.Vector3());
+  geo.translate(-(b.min.x + b.max.x) / 2, -(b.min.y + b.max.y) / 2, -b.min.z);
+  let vol = 0; const p = geo.attributes.position, A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+  for (let i = 0; i < p.count; i += 3) { A.fromBufferAttribute(p, i); B.fromBufferAttribute(p, i + 1); C.fromBufferAttribute(p, i + 2); vol += A.dot(B.cross(C)) / 6; }
+  if (printMesh) printScene.remove(printMesh);
+  printMesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.6, flatShading: true }));
+  printScene.add(printMesh);
+  $('stampaNome').textContent = title + ' — ' + stl;
+  $('stampaDim').textContent = `${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)} mm · volume pieno ${(Math.abs(vol) / 1000).toFixed(1)} cm³`;
+  if (!printMode) saved = [cam.position.clone(), ctl.target.clone()];
+  printMode = true; $('stampa').style.display = 'block';
+  const d = Math.max(size.x, size.y, size.z, 40);
+  cam.position.set(d * 0.9, -d * 1.6, d * 1.3); ctl.target.set(0, 0, size.z / 3);
+}
+$('esciStampa').onclick = () => { printMode = false; $('stampa').style.display = 'none'; cam.position.copy(saved[0]); ctl.target.copy(saved[1]); };
+
+// ---------- camera presets ----------
+const VISTE = {
+  'Fronte': [[0, 0, 560], [0, 0, 0]],
+  'Tre quarti': [[-260, -60, 480], [0, 0, -10]],
+  'Di lato': [[560, 0, 0], [0, 0, -5]],
+  'Retro': [[120, 60, -520], [0, 0, -15]],
+  'Ingranaggi': [[-90, -260, -120], [0, -80, -15]],
+  'Luna': [[-70, -40, 190], [0, 10, 12]],
+};
+for (const [n, [p, tg]] of Object.entries(VISTE)) {
+  const b = document.createElement('button'); b.textContent = n;
+  b.onclick = () => { cam.position.set(...p); ctl.target.set(...tg); };
+  $('viste').appendChild(b);
+}
+
+// ---------- time & controls ----------
+const q = new URLSearchParams(location.search);
+let setAt = new Date(), ang, t = 0, speed = +(q.get('vel') || 3600), playing = true;
+const fmt = d => d.toLocaleString('it-IT', { timeZone: 'Etc/GMT-1', dateStyle: 'medium', timeStyle: 'short' }) + ' CET';
+const SIGNS = ['Ariete', 'Toro', 'Gemelli', 'Cancro', 'Leone', 'Vergine', 'Bilancia', 'Scorpione', 'Sagittario', 'Capricorno', 'Acquario', 'Pesci'];
+const PHASES = ['luna nuova', 'falce crescente', 'primo quarto', 'gibbosa crescente', 'luna piena', 'gibbosa calante', 'ultimo quarto', 'falce calante'];
+const ROM = ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+const hm = h => { const m = Math.floor(mod(h, 24) * 60); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+const toLocalInput = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+function setClock(d) { setAt = d; ang = initialAngles(d); t = 0; $('quando').value = toLocalInput(d); }
+const qd = new Date((q.get('quando') || '').replace(' ', '+'));
+setClock(isNaN(qd) ? new Date() : qd);
+document.querySelectorAll('#vel button').forEach(b => b.classList.toggle('on', +b.dataset.v === speed));
+$('play').onclick = () => { playing = !playing; $('play').textContent = playing ? '⏸ Pausa' : '▶ Avvia'; };
+$('ora').onclick = () => setClock(new Date());
+$('vai').onclick = () => { const d = new Date($('quando').value); if (!isNaN(d)) setClock(d); };
+document.querySelectorAll('#vel button').forEach(b => b.onclick = () => {
+  speed = +b.dataset.v; document.querySelectorAll('#vel button').forEach(x => x.classList.toggle('on', x === b));
+});
+document.querySelectorAll('#ui input[data-g]').forEach(cb => cb.onchange = () => {
+  const keys = cb.dataset.g.split(',');
+  all.filter(o => keys.some(k => o.name.startsWith(k))).forEach(o => o.visible = cb.checked);
+});
+$('esploso').oninput = e => explode(e.target.value / 100);
+const applyCut = () => {
+  cut.constant = +$('taglioPos').value;
+  all.forEach(o => o.material.clippingPlanes = $('taglio').checked ? [cut] : null);
+};
+$('taglio').onchange = applyCut; $('taglioPos').oninput = applyCut;
+if (q.get('vista') && VISTE[q.get('vista')]) { const [p, tg] = VISTE[q.get('vista')]; cam.position.set(...p); ctl.target.set(...tg); }
+if (q.get('esploso')) { $('esploso').value = q.get('esploso'); explode(q.get('esploso') / 100); }
+if (q.get('nascondi')) q.get('nascondi').split(',').forEach(k => document.querySelectorAll(`#ui input[data-g^="${k}"]`).forEach(cb => { cb.checked = false; cb.onchange(); }));
+// In portrait keep the landscape horizontal field of view, so the whole dial fits a phone screen.
+function fitCam() { const a = innerWidth / innerHeight; cam.aspect = a; cam.fov = Math.max(30, 2 * Math.atan(Math.tan(Math.PI / 12) * 0.8 / a) * 180 / Math.PI); cam.updateProjectionMatrix(); }
+fitCam();
+addEventListener('resize', () => { fitCam(); renderer.setSize(innerWidth, innerHeight); });
+
+// ---------- reading the dial, from the mechanism's own state ----------
+function reading(s, ringAngle, when) {
+  const thS = mod(s.thS, 360), h = sgn180(s.thS);              // 0 = Sun on the meridian
+  const dec = 90 - 2 * Math.atan(s.sSun / P.R_EQ) / R;
+  const phi = P.PHI * R, H0 = Math.acos(-Math.tan(phi) * Math.tan(dec * R)) / R;
+  const alt = Math.asin(Math.sin(phi) * Math.sin(dec * R) + Math.cos(phi) * Math.cos(dec * R) * Math.cos(h * R)) / R;
+  const zona = alt > 0 ? 'giorno (cielo blu)' : alt > -18 ? (h < 0 ? 'AVRORA, alba (rosso)' : 'CREPVSCVLVM, crepuscolo (rosso)') : 'NOX, notte (nero)';
+  const roman = thS / 15 + 12, boh = mod(thS - ringAngle, 360) / 15;
+  let ineguale;
+  if (Math.abs(h) < H0) {
+    const k = Math.floor((h + H0) / (H0 / 6)) + 1;
+    ineguale = `${k}ª ora del giorno (qui un'ora dura ${(2 * H0 / 15 * 60 / 12).toFixed(0)} min)`;
+  } else {
+    const k = Math.floor(mod(h - H0, 360) / ((360 - 2 * H0) / 12)) + 1;
+    ineguale = `${k}ª ora della notte (non è segnata sul quadrante)`;
+  }
+  const lamS = eclLon(mod(s.thZ - s.thS, 360)), lamM = eclLon(mod(s.thZ - s.thM, 360));
+  const D = mod(s.D, 360);
+  const romIdx = Math.round(mod(s.thZ, 360) / 15) % 24;
+  return `<b>Ora (numeri romani)</b>  ${hm(roman)}  → lancetta su ${ROM[Math.floor(mod(roman, 12))]}
+<b>Ora boema</b>  ${hm(boh)} dal tramonto → tra ${Math.floor(boh) || 24} e ${Math.floor(boh) + 1}
+<b>Ora ineguale</b>  ${ineguale}
+<b>Il Sole è</b>  ${zona}, alto ${alt.toFixed(0)}°
+<b>Sole nello zodiaco</b>  ${SIGNS[Math.floor(lamS / 30)]} ${Math.floor(lamS % 30)}°  (declinazione ${dec.toFixed(1)}°)
+<b>Tempo siderale</b>  ${hm(mod(s.thZ, 360) / 15)}  → stellina su ${ROM[romIdx % 12]}
+<b>Luna</b>  in ${SIGNS[Math.floor(lamM / 30)]}, ${PHASES[Math.floor(mod(D + 22.5, 360) / 45)]}, illuminata ${(50 * (1 - Math.cos(D * R))).toFixed(0)}%
+<b>Pignone</b>  ${(s.phi / 360).toFixed(1)} giri dall'impostazione`;
+}
+function drift(s, when, ringAngle) {
+  const tr = initialAngles(when);
+  const dS = sgn180(s.thS - tr.S0), dZ = sgn180(s.thZ - tr.Z0), dM = sgn180(s.thM - tr.M0), dR = sgn180(ringAngle - tr.sunset);
+  const cls = x => Math.abs(x) > 3 ? 'warn' : '';
+  return `Sole      ${dS.toFixed(2)}°  (${(dS * 4).toFixed(0)} min)
+Zodiaco   <span class="${cls(dZ)}">${dZ.toFixed(2)}°</span>
+Luna      <span class="${cls(dM)}">${dM.toFixed(1)}°</span>${Math.abs(dM) > 3 ? '  ← va riallineata' : ''}
+Anello    <span class="${cls(dR)}">${dR.toFixed(1)}°</span>${Math.abs(dR) > 3 ? '  ← giralo a mano' : ''}
+<span style="color:#777">Il Sole va a velocità media, quello vero no (equazione del tempo): oscilla di ±4°. La Luna perde ~4,6° al mese. "Adesso" o "Imposta" = regolare a mano il modello.</span>`;
+}
+
+let last = performance.now(), lastUi = 0;
+renderer.setAnimationLoop(now => {
+  if (playing) t += (now - last) / 1000 * speed / 86400;
+  last = now;
+  const when = new Date(+setAt + t * 864e5);
+  const ringAngle = $('riallinea').checked ? initialAngles(when).sunset : ang.sunset;
+  const s = pose(t, ang, ringAngle);
+  if (now - lastUi > 150) {
+    lastUi = now;
+    $('data').textContent = fmt(when);
+    $('lettura').innerHTML = reading(s, ringAngle, when);
+    $('scarto').innerHTML = drift(s, when, ringAngle);
+  }
+  ctl.update(); renderer.render(printMode ? printScene : scene, cam);
+});
+const boxes = () => { scene.updateMatrixWorld(true); const r = {};
+  for (const o of all) { const b = new THREE.Box3().setFromObject(o, true); r[o.name] = [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z]; }
+  return r; };
+window.__orloj = { cam, ctl, pose, boxes, initialAngles, setT: v => { t = v; }, pause: () => { playing = false; }, ready: true };
+</script><script src="mobile.js"></script>
+</body></html>
