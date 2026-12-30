@@ -2,7 +2,7 @@
 
 Calendario Android in italiano, con l'aspetto e i gesti di Google Calendar e i dati solo in locale.
 Nessun account, nessun servizio Google, nessun sito contattato: il permesso di rete serve solo a chiedere lo stato a Syncthing sullo stesso telefono. Più dispositivi si allineano con una cartella di
-[Syncthing](https://syncthing.net): ogni evento è un file `.ics`. Con l'app Ortix installata, «Sincronizzazione» mostra lo stato che Ortix conosce e da lì
+[Syncthing](https://syncthing.net): ogni evento è un file `.ics`. Con l'app Ortix installata la cartella predefinita è `Ortix/Calendario`, proposta alla prima apertura, e «Sincronizzazione» mostra lo stato che Ortix conosce e da lì
 si sceglie la cartella e con chi condividerla.
 
 Al primo avvio propone di importare gli eventi di Google Calendar, dai calendari del telefono o dal file esportato. A scelta mostra 13 mesi da 28 giorni

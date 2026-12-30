@@ -128,6 +128,8 @@ private fun Root(m: Model) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         HomeScreen(m, s, status, today)
     }
+    // Dopo il benvenuto: una domanda alla volta.
+    OrtixStart(m, status, s.loaded && greeted && m.stack.isEmpty())
     Box(Modifier.fillMaxSize()) {
         BackHandler(m.stack.isNotEmpty()) { m.back() }
         for (screen in m.stack.toList()) key(screen) {

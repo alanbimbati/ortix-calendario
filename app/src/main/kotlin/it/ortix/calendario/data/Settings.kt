@@ -63,6 +63,10 @@ class Settings(context: Context) {
     var folder: String?
         get() = read { getString("cartella", null) }
         set(v) = write { putString("cartella", v) }
+    /** La proposta di `Ortix/Calendario`: "" mai rifiutata, "no", oppure "mai" (non richiamare più). */
+    var ortix: String
+        get() = read { getString("ortix", "")!! }
+        set(v) = write { putString("ortix", v) }
     var welcomed: Boolean
         get() = read { getBoolean("benvenuto", false) }
         set(v) = write { putBoolean("benvenuto", v) }

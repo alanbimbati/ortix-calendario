@@ -213,6 +213,8 @@ object Repo {
             settings.folder?.let { runCatching { context.contentResolver.releasePersistableUriPermission(it.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } }
             store.batch { store.forgetFolder() }
             settings.folder = null
+            // Chi smette di usare la cartella non se la ritrova alla prossima apertura.
+            settings.ortix = "mai"
             openFolder()
         }
     }
