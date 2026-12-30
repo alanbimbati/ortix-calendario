@@ -50,7 +50,7 @@ fun CronologiaSettings(m: Model) {
     }
     Page("Impostazioni Cronologia", { m.back() }) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-            switch("Sezione Cronologia", "Spenta, il calendario resta com'è", p.cronologia) {
+            switch("Sezione Cronologia", if (p.cronologia) "Accesa: la trovi nel menu" else "Spenta, il calendario resta com'è", p.cronologia) {
                 if (!it && runCatching { Componenti.placed(context) }.getOrDefault(false)) off = true
                 else { p.cronologia = it; Componenti.apply(context, it); if (!it) m.section = false }
             }

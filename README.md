@@ -7,6 +7,7 @@ Nessun account, nessun servizio Google, nessun sito contattato: il permesso di r
 Al primo avvio propone di importare gli eventi di Google Calendar, dai calendari del telefono o dal file esportato. A scelta mostra 13 mesi da 28 giorni
 e gli anni contati secondo Fomenko; gli eventi restano salvati con le date normali.
 
+Funziona da Android 7.1 (con una WebView più vecchia della 89 non si aprono orologio 3D, astrolabio e «Un cielo, tre mappe»). La sezione **Cronologia**, spenta in partenza, porta dentro il calendario quello che faceva Nuova Cronologia: 13 mesi, anni di Fomenko, feste pagane, orologio di Praga, astrolabio, mappe e cinque widget.
 
 "Ortix Calendario" è un nome provvisorio. Il progetto non è legato a Google.
 

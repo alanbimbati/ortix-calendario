@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import it.ortix.calendario.ui.Model
 import it.ortix.calendario.ui.isDark
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private class Voce(val name: String, val about: String, val provider: Class<*>, val draw: (android.content.Context) -> Bitmap)
@@ -42,8 +43,16 @@ fun WidgetTab(m: Model) {
     val manager = remember { AppWidgetManager.getInstance(c) }
     val pin = remember { android.os.Build.VERSION.SDK_INT >= 26 && runCatching { manager.isRequestPinAppWidgetSupported }.getOrDefault(false) }
     val dark = isDark()
+    // Android registra i widget appena accesi con qualche secondo di ritardo: si guarda di nuovo prima di dire che mancano.
+    var missing by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        fun absent() = runCatching { manager.installedProviders.none { it.provider == ComponentName(c, ClockWidget::class.java) } }.getOrDefault(false)
+        if (absent()) { delay(15_000); missing = absent() }
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(if (pin) "Tocca «Aggiungi», oppure tieni premuto su un punto vuoto della schermata Home e scegli Widget, poi Ortix Calendario."
+        if (missing) Text("Questo telefono non mette in elenco i widget della Cronologia: qui sotto vedi come sono fatti.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+        else Text(if (pin) "Tocca «Aggiungi», oppure tieni premuto su un punto vuoto della schermata Home e scegli Widget, poi Ortix Calendario."
             else "Tieni premuto su un punto vuoto della schermata Home e scegli Widget, poi Ortix Calendario.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         voci.forEach { v ->

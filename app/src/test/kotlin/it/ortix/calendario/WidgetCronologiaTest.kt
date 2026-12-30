@@ -79,13 +79,14 @@ class WidgetCronologiaTest {
         val manifest = File("src/main/AndroidManifest.xml").readText()
         val receivers = Regex("<receiver android:name=\"\\.cronologia\\.[^\"]+\"[^>]*>").findAll(manifest).map { it.value }.toList()
         assertEquals(6, receivers.size)
-        receivers.forEach { assertTrue(it, "android:enabled=\"false\"" in it) }
+        // Spenti nel manifest da Android 12, accesi prima (WidgetManifestTest): mai senza una delle due dichiarazioni.
+        receivers.forEach { assertTrue(it, "android:enabled=\"false\"" in it || "android:enabled=\"@bool/cronologia_widget\"" in it) }
         val pm = c.packageManager
         fun states() = (Componenti.widgets + it.ortix.calendario.cronologia.Widgets.Ticker::class.java).map { pm.getComponentEnabledSetting(ComponentName(c, it)) }.toSet()
-        assertEquals(setOf(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT), states())
+        assertEquals(setOf(PackageManager.COMPONENT_ENABLED_STATE_DISABLED), states())
         Componenti.apply(c, true)
         assertEquals(setOf(PackageManager.COMPONENT_ENABLED_STATE_ENABLED), states())
         Componenti.apply(c, false)
-        assertEquals(setOf(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT), states())
+        assertEquals(setOf(PackageManager.COMPONENT_ENABLED_STATE_DISABLED), states())
     }
 }

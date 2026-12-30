@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Stato nel manifest dei widget della Cronologia: vedi AndroidManifest.xml. -->
+    <bool name="cronologia_widget">false</bool>
+</resources>

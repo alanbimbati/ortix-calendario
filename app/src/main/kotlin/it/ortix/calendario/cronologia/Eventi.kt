@@ -43,7 +43,7 @@ object Componenti {
 
     fun apply(c: Context, on: Boolean) {
         val pm = c.packageManager
-        val state = if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+        val state = if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         all.forEach { k ->
             val n = ComponentName(c, k)
             if (pm.getComponentEnabledSetting(n) != state) pm.setComponentEnabledSetting(n, state, PackageManager.DONT_KILL_APP)

@@ -87,24 +87,25 @@
         </receiver>
 
         <!-- I widget della sezione Cronologia: spenti finché la sezione non viene accesa (cronologia/Eventi.kt, Componenti),
-             così chi non la usa non li trova nell'elenco dei widget. -->
-        <receiver android:name=".cronologia.CalendarWidget" android:enabled="false" android:exported="true" android:label="Calendario di Fomenko">
+             così chi non la usa non li trova nell'elenco dei widget. Fino ad Android 11 il servizio widget scarta chi nel manifest
+             è spento, anche se poi viene acceso: lì nascono accesi e li spegne l'app (values/bools.xml, values-v31). -->
+        <receiver android:name=".cronologia.CalendarWidget" android:enabled="@bool/cronologia_widget" android:exported="true" android:label="Calendario di Fomenko">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/cronologia_calendar" />
         </receiver>
-        <receiver android:name=".cronologia.EventsWidget" android:enabled="false" android:exported="true" android:label="13 mesi con eventi">
+        <receiver android:name=".cronologia.EventsWidget" android:enabled="@bool/cronologia_widget" android:exported="true" android:label="13 mesi con eventi">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/cronologia_events" />
         </receiver>
-        <receiver android:name=".cronologia.ClockWidget" android:enabled="false" android:exported="true" android:label="Orologio di Praga">
+        <receiver android:name=".cronologia.ClockWidget" android:enabled="@bool/cronologia_widget" android:exported="true" android:label="Orologio di Praga">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/cronologia_clock" />
         </receiver>
-        <receiver android:name=".cronologia.AstroWidget" android:enabled="false" android:exported="true" android:label="Astrolabio">
+        <receiver android:name=".cronologia.AstroWidget" android:enabled="@bool/cronologia_widget" android:exported="true" android:label="Astrolabio">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/cronologia_astro" />
         </receiver>
-        <receiver android:name=".cronologia.GleasonWidget" android:enabled="false" android:exported="true" android:label="Mappa di Gleason">
+        <receiver android:name=".cronologia.GleasonWidget" android:enabled="@bool/cronologia_widget" android:exported="true" android:label="Mappa di Gleason">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/cronologia_gleason" />
         </receiver>

@@ -92,11 +92,12 @@ fun Studi(m: Model) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrol
     val old = web in 1 until WEB_3D
     // Le pagine in 3D sono moduli JavaScript recenti: una WebView vecchia (Android 7 non aggiornato) mostrerebbe una pagina vuota.
     fun open(page: String, title: String) = if (old && page != "guida.html") m.message("Serve Android System WebView $WEB_3D o più recente: qui c'è la $web") else m.open(Screen.Pagine(page, title))
-    Entry("L'orologio in 3D", "Giralo, smontalo, scegli data e velocità", { open("viewer.html", "Orologio in 3D") }) { Dial(Quadrante.OROLOGIO, 252) }
-    Entry("L'astrolabio", "Nove lezioni pratiche", { open("astrolabio.html", "Astrolabio") }) { Dial(Quadrante.ASTROLABIO, 252) }
-    Entry("Un cielo, tre mappe", "Orologio, astrolabio e Gleason sullo stesso cielo, con il globo", { open("mappe.html", "Un cielo, tre mappe") }) { Dial(Quadrante.GLEASON, 252) }
+    val no = "Non si apre su questo telefono"
+    Entry("L'orologio in 3D", if (old) no else "Giralo, smontalo, scegli data e velocità", { open("viewer.html", "Orologio in 3D") }) { Dial(Quadrante.OROLOGIO, 252) }
+    Entry("L'astrolabio", if (old) no else "Nove lezioni pratiche", { open("astrolabio.html", "Astrolabio") }) { Dial(Quadrante.ASTROLABIO, 252) }
+    Entry("Un cielo, tre mappe", if (old) no else "Orologio, astrolabio e Gleason sullo stesso cielo, con il globo", { open("mappe.html", "Un cielo, tre mappe") }) { Dial(Quadrante.GLEASON, 252) }
     Entry("La guida", "Come si legge, il meccanismo, orologi simili", { open("guida.html", "La guida") }) { AssetImage("cronologia/www/ingranaggi.png") }
-    if (old) Text("Su questo telefono le tre pagine in 3D non si aprono: il componente Android System WebView è alla versione $web e ne serve almeno la $WEB_3D. Orologio, astrolabio e mappa qui sopra, la guida e i widget funzionano.",
+    if (old) Text("Su questo telefono «L'orologio in 3D», «L'astrolabio» e «Un cielo, tre mappe» non si aprono: il componente Android System WebView è alla versione $web e ne serve almeno la $WEB_3D. La guida si apre, e in «Oggi» l'orologio si muove come sempre.",
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
     Text("Tutto nel telefono: le pagine non si collegano a Internet. I collegamenti alle fonti si aprono nel browser.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
